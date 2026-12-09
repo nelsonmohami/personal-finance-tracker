@@ -34,7 +34,7 @@ export function Sidebar() {
         >
           {isMinimized ? (
             <Image
-              src="/images/logo-small.svg"
+              src="/assets/images/logo-small.svg"
               alt="finance"
               width={13}
               height={22}
@@ -43,7 +43,7 @@ export function Sidebar() {
             />
           ) : (
             <Image
-              src="/images/logo-large.svg"
+              src="/assets/images/logo-large.svg"
               alt="finance"
               width={122}
               height={22}
@@ -114,7 +114,7 @@ export function Sidebar() {
           )}
         >
           <NavIcon
-            src="/images/icon-minimize-menu.svg"
+            src="/assets/icons/icon-minimize-menu.svg"
             className={cn(
               "text-sidebar-foreground transition-transform duration-200 group-hover:text-white",
               isMinimized && "rotate-180"

@@ -8,27 +8,27 @@ export const NAV_ITEMS: readonly NavItem[] = [
   {
     label: "Overview",
     href: "/",
-    iconSrc: "/images/icon-nav-overview.svg",
+    iconSrc: "/assets/icons/icon-nav-overview.svg",
   },
   {
     label: "Transactions",
     href: "/transactions",
-    iconSrc: "/images/icon-nav-transactions.svg",
+    iconSrc: "/assets/icons/icon-nav-transactions.svg",
   },
   {
     label: "Budgets",
     href: "/budgets",
-    iconSrc: "/images/icon-nav-budgets.svg",
+    iconSrc: "/assets/icons/icon-nav-budgets.svg",
   },
   {
     label: "Pots",
     href: "/pots",
-    iconSrc: "/images/icon-nav-pots.svg",
+    iconSrc: "/assets/icons/icon-nav-pots.svg",
   },
   {
     label: "Recurring bills",
     href: "/recurring-bills",
-    iconSrc: "/images/icon-nav-recurring-bills.svg",
+    iconSrc: "/assets/icons/icon-nav-recurring-bills.svg",
   },
 ] as const;
 
