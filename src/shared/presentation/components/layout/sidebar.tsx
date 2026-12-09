@@ -1,0 +1,130 @@
+"use client";
+
+import { useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { cn } from "@/shared/presentation/lib/utils";
+import { NAV_ITEMS, isNavItemActive } from "./nav-items";
+import { NavIcon } from "./nav-icon";
+
+export function Sidebar() {
+  const pathname = usePathname();
+  const [isMinimized, setIsMinimized] = useState(false);
+
+  return (
+    <aside
+      aria-label="Primary sidebar"
+      className={cn(
+        "hidden lg:flex lg:flex-col shrink-0 sticky top-0 h-screen bg-sidebar text-sidebar-foreground rounded-r-2xl pb-space-300 gap-space-300 overflow-x-clip transition-[width] duration-200 ease-in-out",
+        isMinimized ? "w-[88px]" : "w-[300px]"
+      )}
+    >
+      {/* Brand Logo */}
+      <div
+        className={cn(
+          "flex flex-col justify-center shrink-0 py-space-500",
+          isMinimized ? "items-center px-0" : "items-start px-space-400"
+        )}
+      >
+        <Link
+          href="/"
+          aria-label="Finance home"
+          className="inline-flex items-center rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar"
+        >
+          {isMinimized ? (
+            <Image
+              src="/images/logo-small.svg"
+              alt="finance"
+              width={13}
+              height={22}
+              priority
+              className="h-[21.44px] w-[12.48px] shrink-0"
+            />
+          ) : (
+            <Image
+              src="/images/logo-large.svg"
+              alt="finance"
+              width={122}
+              height={22}
+              priority
+              className="h-[21.76px] w-[121.454px] shrink-0"
+            />
+          )}
+        </Link>
+      </div>
+
+      {/* Navigation Links */}
+      <nav
+        aria-label="Main navigation"
+        className={cn(
+          "flex flex-1 flex-col gap-space-50",
+          isMinimized ? "pr-space-100" : "pr-space-300"
+        )}
+      >
+        <ul className="flex flex-col gap-space-50">
+          {NAV_ITEMS.map((item) => {
+            const active = isNavItemActive(pathname, item.href);
+
+            return (
+              <li key={item.href}>
+                <Link
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  aria-label={isMinimized ? item.label : undefined}
+                  title={isMinimized ? item.label : undefined}
+                  className={cn(
+                    "group flex h-[56px] items-center gap-space-200 rounded-r-xl border-l-4 pl-[28px] py-space-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-inset",
+                    isMinimized ? "pr-0" : "pr-space-400",
+                    active
+                      ? "bg-sidebar-accent border-sidebar-primary text-sidebar-accent-foreground"
+                      : "border-transparent text-sidebar-foreground hover:text-white"
+                  )}
+                >
+                  <NavIcon
+                    src={item.iconSrc}
+                    className={cn(
+                      "transition-colors",
+                      active
+                        ? "text-sidebar-primary"
+                        : "text-sidebar-foreground group-hover:text-white"
+                    )}
+                  />
+                  {!isMinimized && (
+                    <span className="text-preset-3 truncate">{item.label}</span>
+                  )}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
+      {/* Minimize / Expand Toggle */}
+      <div className={cn("mt-auto", isMinimized ? "pr-space-100" : "pr-space-300")}>
+        <button
+          type="button"
+          onClick={() => setIsMinimized((prev) => !prev)}
+          aria-expanded={!isMinimized}
+          aria-label={isMinimized ? "Expand navigation menu" : "Minimize navigation menu"}
+          title={isMinimized ? "Expand Menu" : "Minimize Menu"}
+          className={cn(
+            "group flex h-[56px] w-full cursor-pointer items-center gap-space-200 rounded-r-xl pl-space-400 py-space-200 text-sidebar-foreground transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-inset",
+            isMinimized ? "pr-0" : "pr-space-400"
+          )}
+        >
+          <NavIcon
+            src="/images/icon-minimize-menu.svg"
+            className={cn(
+              "text-sidebar-foreground transition-transform duration-200 group-hover:text-white",
+              isMinimized && "rotate-180"
+            )}
+          />
+          {!isMinimized && (
+            <span className="text-preset-3 whitespace-nowrap">Minimize Menu</span>
+          )}
+        </button>
+      </div>
+    </aside>
+  );
+}
