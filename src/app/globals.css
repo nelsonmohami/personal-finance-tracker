@@ -1,0 +1,240 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  /* Typography */
+  --font-sans: var(--font-public-sans), sans-serif;
+  --font-heading: var(--font-public-sans), sans-serif;
+
+  /* Figma Text Presets */
+  --text-preset-1: 2rem;
+  --text-preset-1--line-height: 1.2;
+  --text-preset-1--letter-spacing: 0px;
+  --text-preset-1--font-weight: 700;
+
+  --text-preset-2: 1.25rem;
+  --text-preset-2--line-height: 1.2;
+  --text-preset-2--letter-spacing: 0px;
+  --text-preset-2--font-weight: 700;
+
+  --text-preset-3: 1rem;
+  --text-preset-3--line-height: 1.5;
+  --text-preset-3--letter-spacing: 0px;
+  --text-preset-3--font-weight: 700;
+
+  --text-preset-4: 0.875rem;
+  --text-preset-4--line-height: 1.5;
+  --text-preset-4--letter-spacing: 0px;
+  --text-preset-4--font-weight: 400;
+
+  --text-preset-4-bold: 0.875rem;
+  --text-preset-4-bold--line-height: 1.5;
+  --text-preset-4-bold--letter-spacing: 0px;
+  --text-preset-4-bold--font-weight: 700;
+
+  --text-preset-5: 0.75rem;
+  --text-preset-5--line-height: 1.5;
+  --text-preset-5--letter-spacing: 0px;
+  --text-preset-5--font-weight: 400;
+
+  --text-preset-5-bold: 0.75rem;
+  --text-preset-5-bold--line-height: 1.5;
+  --text-preset-5-bold--letter-spacing: 0px;
+  --text-preset-5-bold--font-weight: 700;
+
+  /* Figma Design System — Palette Colors */
+  --color-beige-500: var(--beige-500);
+  --color-beige-100: var(--beige-100);
+
+  --color-grey-900: var(--grey-900);
+  --color-grey-500: var(--grey-500);
+  --color-grey-300: var(--grey-300);
+  --color-grey-100: var(--grey-100);
+
+  --color-green: var(--green);
+  --color-yellow: var(--yellow);
+  --color-cyan: var(--cyan);
+  --color-navy: var(--navy);
+  --color-red: var(--red);
+  --color-purple: var(--purple);
+
+  --color-pink: var(--pink);
+  --color-turquoise: var(--turquoise);
+  --color-brown: var(--brown);
+  --color-magenta: var(--magenta);
+  --color-blue: var(--blue);
+  --color-navy-grey: var(--navy-grey);
+  --color-army-green: var(--army-green);
+  --color-gold: var(--gold);
+  --color-orange: var(--orange);
+
+  --color-white: var(--white);
+
+  /* Figma Design System — Spacing Scale (use as p-space-400, gap-space-200, etc.) */
+  --spacing-space-50: var(--spacing-50);
+  --spacing-space-100: var(--spacing-100);
+  --spacing-space-150: var(--spacing-150);
+  --spacing-space-200: var(--spacing-200);
+  --spacing-space-250: var(--spacing-250);
+  --spacing-space-300: var(--spacing-300);
+  --spacing-space-400: var(--spacing-400);
+  --spacing-space-500: var(--spacing-500);
+
+  /* Semantic UI Tokens (shadcn/ui) */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Charts */
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  /* Sidebar */
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* Radius Scale (base 8px: sm=4px, md=6px, lg=8px buttons/inputs, xl=12px cards, 2xl=16px sidebar) */
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.5);
+  --radius-2xl: calc(var(--radius) * 2);
+}
+
+:root {
+  /* ==========================================================================
+     Figma Design System — Color Tokens
+     ========================================================================== */
+
+  /* Beige */
+  --beige-500: #98908b;
+  --beige-100: #f8f4f0;
+
+  /* Grey */
+  --grey-900: #201f24;
+  --grey-500: #696868;
+  --grey-300: #b3b3b3;
+  --grey-100: #f2f2f2;
+
+  /* Secondary Colors */
+  --green: #277c78;
+  --yellow: #f2cdac;
+  --cyan: #82c9d7;
+  --navy: #626070;
+  --red: #c94736;
+  --purple: #826cb0;
+
+  /* Other Colors */
+  --pink: #af81ba;
+  --turquoise: #597c7c;
+  --brown: #93674f;
+  --magenta: #934f6f;
+  --blue: #3f82b2;
+  --navy-grey: #97a0ac;
+  --army-green: #7f9161;
+  --gold: #cab361;
+  --orange: #be6c49;
+
+  /* White */
+  --white: #ffffff;
+
+  /* ==========================================================================
+     Figma Design System — Spacing Tokens
+     ========================================================================== */
+  --spacing-50: 0.25rem;   /* 4px */
+  --spacing-100: 0.5rem;   /* 8px */
+  --spacing-150: 0.75rem;  /* 12px */
+  --spacing-200: 1rem;     /* 16px */
+  --spacing-250: 1.25rem;  /* 20px */
+  --spacing-300: 1.5rem;   /* 24px */
+  --spacing-400: 2rem;     /* 32px */
+  --spacing-500: 2.5rem;   /* 40px */
+
+  /* ==========================================================================
+     Semantic Tokens (shadcn/ui)
+     ========================================================================== */
+  --background: var(--beige-100);
+  --foreground: var(--grey-900);
+
+  --card: var(--white);
+  --card-foreground: var(--grey-900);
+
+  --popover: var(--white);
+  --popover-foreground: var(--grey-900);
+
+  --primary: var(--grey-900);
+  --primary-foreground: var(--white);
+
+  --secondary: var(--beige-100);
+  --secondary-foreground: var(--grey-900);
+
+  --muted: var(--grey-100);
+  --muted-foreground: var(--grey-500);
+
+  --accent: var(--beige-100);
+  --accent-foreground: var(--grey-900);
+
+  --destructive: var(--red);
+  --destructive-foreground: var(--white);
+
+  --border: var(--grey-100);
+  --input: var(--beige-500);
+  --ring: var(--grey-900);
+
+  --chart-1: var(--green);
+  --chart-2: var(--cyan);
+  --chart-3: var(--yellow);
+  --chart-4: var(--navy);
+  --chart-5: var(--purple);
+
+  --radius: 0.5rem;
+
+  --sidebar: var(--grey-900);
+  --sidebar-foreground: var(--grey-300);
+  --sidebar-primary: var(--green);
+  --sidebar-primary-foreground: var(--white);
+  --sidebar-accent: var(--beige-100);
+  --sidebar-accent-foreground: var(--grey-900);
+  --sidebar-border: var(--grey-500);
+  --sidebar-ring: var(--green);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+}
