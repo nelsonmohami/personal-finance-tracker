@@ -1,0 +1,37 @@
+schema: spec-driven
+
+# Project context (optional)
+# Add only constraints that should guide OpenSpec artifacts and workflows.
+# Include constraints an agent cannot infer by reading the code.
+# Keep general project documentation and discoverable codebase facts out.
+context: |
+  - Baseline product requirements live in SPEC.md and Clean Architecture / DDD boundaries live in ARCHITECTURE.md; align new changes with both unless explicitly superseding them.
+  - Default currency is ZAR (South African Rand, symbol "R"). Users may select a preferred display currency (ZAR, USD, EUR, GBP); switching currency updates formatting and input prefixes only with no FX conversion.
+  - Store and compute all monetary values as integer minor units (cents) via a Money value object — never floating-point arithmetic.
+  - Derive monthly budget spending and recurring bill due-status timelines from ReferenceDatePolicy (latest transaction date, falling back to Clock.now()), never raw new Date().
+  - Execute multi-aggregate mutations (pot deposits/withdrawals, pot delete refunds, user registration + starter seeding) atomically through UnitOfWork, and scope all user data strictly by authenticated userId.
+  - Respect Clean Architecture & DDD boundaries enforced by eslint-plugin-boundaries: domain layers must remain pure TypeScript with zero Next.js, React, Zod, or ORM imports.
+  - Designs and tasks must cover desktop, tablet, and mobile viewports using the Figma tokens in src/app/globals.css, inline form validation, and full keyboard accessibility.
+  - Colocate Vitest tests under each feature's tests/ folder (and src/shared/tests/), using deterministic in-memory fakes for application use-case tests.
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing
