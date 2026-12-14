@@ -1,0 +1,113 @@
+import { describe, expect, it } from "vitest";
+import {
+  Money,
+  ReferenceDatePolicy,
+  TRANSACTION_CATEGORIES,
+  ThemeColor,
+  TransactionCategory,
+} from "@/shared/domain";
+import {
+  STARTER_BALANCE,
+  STARTER_BUDGETS,
+  STARTER_POTS,
+  STARTER_REFERENCE_DATE,
+  STARTER_TRANSACTIONS,
+} from "@/infrastructure/seed/starter-dataset";
+
+describe("starter-dataset domain invariants", () => {
+  it("defines valid non-negative integer-cent starter balance amounts", () => {
+    expect(STARTER_BALANCE.currentCents).toBe(483600);
+    expect(STARTER_BALANCE.incomeCents).toBe(381425);
+    expect(STARTER_BALANCE.expensesCents).toBe(170050);
+
+    expect(Money.fromCents(STARTER_BALANCE.currentCents).isPositive()).toBe(true);
+    expect(Money.fromCents(STARTER_BALANCE.incomeCents).isPositive()).toBe(true);
+    expect(Money.fromCents(STARTER_BALANCE.expensesCents).isPositive()).toBe(true);
+  });
+
+  it("defines starter budgets with unique canonical categories, valid themes, and positive limits", () => {
+    expect(STARTER_BUDGETS).toHaveLength(4);
+    const categories = new Set<string>();
+    const themes = new Set<string>();
+
+    for (const budget of STARTER_BUDGETS) {
+      expect(TransactionCategory.create(budget.category).value).toBe(
+        budget.category,
+      );
+      expect(ThemeColor.fromHex(budget.theme).hex).toBe(budget.theme);
+      expect(Money.fromCents(budget.maximumCents).isPositive()).toBe(true);
+      expect(categories.has(budget.category)).toBe(false);
+      expect(themes.has(budget.theme)).toBe(false);
+      categories.add(budget.category);
+      themes.add(budget.theme);
+    }
+  });
+
+  it("defines starter pots with valid name lengths, targets, totals, and canonical themes", () => {
+    expect(STARTER_POTS).toHaveLength(5);
+
+    for (const pot of STARTER_POTS) {
+      const trimmed = pot.name.trim();
+      expect(trimmed.length).toBeGreaterThanOrEqual(1);
+      expect(trimmed.length).toBeLessThanOrEqual(30);
+      expect(ThemeColor.fromHex(pot.theme).hex).toBe(pot.theme);
+      expect(Money.fromCents(pot.targetCents).isPositive()).toBe(true);
+      expect(Money.fromCents(pot.totalCents).cents).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it("covers all 10 canonical categories and resolves ReferenceDatePolicy to 2024-08-19T14:23:11Z", () => {
+    const seenCategories = new Set<string>();
+    let latestDate = STARTER_TRANSACTIONS[0]!.date;
+
+    for (const tx of STARTER_TRANSACTIONS) {
+      expect(TransactionCategory.create(tx.category).value).toBe(tx.category);
+      expect(Money.fromCents(tx.amountCents).cents).toBe(tx.amountCents);
+      expect(Number.isNaN(tx.date.getTime())).toBe(false);
+      seenCategories.add(tx.category);
+      if (tx.date.getTime() > latestDate.getTime()) {
+        latestDate = tx.date;
+      }
+    }
+
+    expect(seenCategories.size).toBe(TRANSACTION_CATEGORIES.length);
+    for (const category of TRANSACTION_CATEGORIES) {
+      expect(seenCategories.has(category)).toBe(true);
+    }
+
+    const resolved = ReferenceDatePolicy.resolve(
+      latestDate,
+      new Date("2026-12-14T00:00:00.000Z"),
+    );
+    expect(resolved.toISOString()).toBe(STARTER_REFERENCE_DATE.toISOString());
+    expect(resolved.toISOString()).toBe("2024-08-19T14:23:11.000Z");
+  });
+
+  it("includes multi-month recurring bills spanning Paid, Due Soon, and Upcoming relative to day 19", () => {
+    const sparkBills = STARTER_TRANSACTIONS.filter(
+      (tx) => tx.recurring && tx.name === "Spark Electric Solutions",
+    );
+    expect(sparkBills).toHaveLength(3);
+    expect(sparkBills.map((b) => b.date.toISOString().slice(0, 10))).toEqual([
+      "2024-08-02",
+      "2024-07-02",
+      "2024-06-02",
+    ]);
+
+    const recurringDays = new Set(
+      STARTER_TRANSACTIONS.filter((tx) => tx.recurring).map((tx) =>
+        tx.date.getUTCDate(),
+      ),
+    );
+    const referenceDay = STARTER_REFERENCE_DATE.getUTCDate(); // 19
+    expect(Array.from(recurringDays).some((d) => d <= referenceDay)).toBe(true); // Paid
+    expect(
+      Array.from(recurringDays).some(
+        (d) => d > referenceDay && d <= referenceDay + 5,
+      ),
+    ).toBe(true); // Due Soon
+    expect(Array.from(recurringDays).some((d) => d > referenceDay + 5)).toBe(
+      true,
+    ); // Upcoming
+  });
+});

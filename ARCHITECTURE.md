@@ -116,7 +116,7 @@ Each cohesive domain capability is modeled as a bounded context under `src/featu
 | **Styling & UI** | Tailwind CSS v4 + shadcn/ui (`radix-nova`) + Radix UI + Lucide | Accessible, keyboard-navigable `Dialog`, `Select`, `DropdownMenu`, `Form`, and `Button` primitives backed by Figma design tokens. |
 | **Typography & Tokens** | `Public Sans` (`400`, `700`) + CSS custom properties (`src/app/globals.css`) | Custom Figma text presets (`text-preset-1` through `text-preset-5-bold`), 15+ named theme/palette colors, and spacing scale (`space-50` through `space-500`). |
 | **Charts** | Recharts (via shadcn/ui Charts) | Responsive donut chart for Budgets with a custom inner translucent ring. |
-| **Database & ORM** | PostgreSQL (Neon / Supabase / local Docker) + Prisma (or Drizzle) | Isolated strictly in Infrastructure behind Repository interfaces and a `UnitOfWork` port for atomic cross-aggregate writes. |
+| **Database & ORM** | PostgreSQL (Neon / Supabase / local Docker) + Drizzle ORM | Isolated strictly in Infrastructure behind Repository interfaces and a `UnitOfWork` port for atomic cross-aggregate writes. |
 | **Authentication** | Better Auth (or Auth.js v5) | Wrapped behind `AuthService` / `SessionService` ports in `identity` so use cases stay decoupled from the auth library. |
 | **Validation & Forms** | React Hook Form + Zod | Zod validates incoming boundary payloads in Presentation; Domain Value Objects & Entities enforce invariants internally. |
 | **URL State** | Next.js `searchParams` (optionally `nuqs`) | Bookmarkable, SSR-friendly pagination, search, sort, and category filter state. |
@@ -181,7 +181,7 @@ src/
     │   │   └── use-cases/                    # RegisterUserUseCase, LoginUserUseCase, LoginDemoUseCase
     │   ├── infrastructure/
     │   │   ├── auth-adapter.ts               # Auth library integration
-    │   │   └── prisma-user.repository.ts
+    │   │   └── drizzle-user.repository.ts
     │   ├── presentation/
     │   │   ├── actions/auth.actions.ts       # Thin Server Actions
     │   │   ├── schemas/auth.schema.ts        # Zod boundary validation
@@ -201,7 +201,7 @@ src/
     │   │   └── use-cases/get-account-balance.use-case.ts
     │   ├── infrastructure/
     │   │   ├── mappers/account-balance.mapper.ts
-    │   │   └── prisma-account-balance.repository.ts
+    │   │   └── drizzle-account-balance.repository.ts
     │   ├── presentation/
     │   │   └── components/balance-summary-cards.tsx
     │   └── tests/
@@ -220,7 +220,7 @@ src/
     │   │   └── use-cases/list-transactions.use-case.ts
     │   ├── infrastructure/
     │   │   ├── mappers/transaction.mapper.ts
-    │   │   └── prisma-transaction.repository.ts
+    │   │   └── drizzle-transaction.repository.ts
     │   ├── presentation/
     │   │   ├── schemas/transaction-query.schema.ts
     │   │   └── components/                   # FilterBar, TransactionsTable, Pagination
@@ -240,7 +240,7 @@ src/
     │   │   └── use-cases/                    # Create/Update/DeleteBudget, GetBudgetsSummary
     │   ├── infrastructure/
     │   │   ├── mappers/budget.mapper.ts
-    │   │   └── prisma-budget.repository.ts
+    │   │   └── drizzle-budget.repository.ts
     │   ├── presentation/
     │   │   ├── actions/budget.actions.ts
     │   │   ├── schemas/budget.schema.ts
@@ -260,7 +260,7 @@ src/
     │   │   └── use-cases/                    # Create/Update/DeletePot, DepositToPot, WithdrawFromPot, ListPots
     │   ├── infrastructure/
     │   │   ├── mappers/pot.mapper.ts
-    │   │   └── prisma-pot.repository.ts
+    │   │   └── drizzle-pot.repository.ts
     │   ├── presentation/
     │   │   ├── actions/pot.actions.ts
     │   │   ├── schemas/pot.schema.ts
