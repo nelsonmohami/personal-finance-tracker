@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -8,15 +8,16 @@ import { cn } from "@/shared/presentation/lib/utils";
 import { NAV_ITEMS, isNavItemActive } from "./nav-items";
 import { NavIcon } from "./nav-icon";
 
-export function Sidebar() {
+export function Sidebar({ logoutSlot }: { logoutSlot?: ReactNode } = {}) {
   const pathname = usePathname();
   const [isMinimized, setIsMinimized] = useState(false);
 
   return (
     <aside
       aria-label="Primary sidebar"
+      data-minimized={isMinimized ? "true" : "false"}
       className={cn(
-        "hidden lg:flex lg:flex-col shrink-0 sticky top-0 h-screen bg-sidebar text-sidebar-foreground rounded-r-2xl pb-space-300 gap-space-300 overflow-x-clip transition-[width] duration-200 ease-in-out",
+        "group/sidebar hidden lg:flex lg:flex-col shrink-0 sticky top-0 h-screen bg-sidebar text-sidebar-foreground rounded-r-2xl pb-space-300 gap-space-300 overflow-x-clip transition-[width] duration-200 ease-in-out",
         isMinimized ? "w-[88px]" : "w-[300px]"
       )}
     >
@@ -100,8 +101,14 @@ export function Sidebar() {
         </ul>
       </nav>
 
-      {/* Minimize / Expand Toggle */}
-      <div className={cn("mt-auto", isMinimized ? "pr-space-100" : "pr-space-300")}>
+      {/* Footer Actions: Logout & Minimize / Expand Toggle */}
+      <div
+        className={cn(
+          "mt-auto flex flex-col gap-space-50",
+          isMinimized ? "pr-space-100" : "pr-space-300"
+        )}
+      >
+        {logoutSlot}
         <button
           type="button"
           onClick={() => setIsMinimized((prev) => !prev)}

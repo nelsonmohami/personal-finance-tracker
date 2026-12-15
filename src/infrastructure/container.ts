@@ -1,3 +1,4 @@
+import { toNextJsHandler } from "better-auth/next-js";
 import type { Clock, UnitOfWork, UserSeederPort } from "@/shared/application/ports";
 import { getDb, type Database } from "@/infrastructure/db/client";
 import { SystemClock } from "@/infrastructure/db/system-clock";
@@ -6,6 +7,27 @@ import { DrizzleUserSeeder } from "@/infrastructure/seed/user-seeder";
 import { GetAccountBalanceUseCase } from "@/features/balance/application";
 import type { AccountBalanceRepository } from "@/features/balance/domain";
 import { DrizzleAccountBalanceRepository } from "@/features/balance/infrastructure";
+import {
+  LoginDemoUseCase,
+  LoginUserUseCase,
+  LogoutUserUseCase,
+  RegisterUserUseCase,
+  UpdateCurrencyPreferenceUseCase,
+  type AuthServicePort,
+  type SessionServicePort,
+} from "@/features/identity/application";
+import type { UserRepository } from "@/features/identity/domain";
+import {
+  BetterAuthAdapter,
+  DrizzleUserRepository,
+  createBetterAuth,
+  type BetterAuthInstance,
+} from "@/features/identity/infrastructure";
+
+export interface AuthRouteHandlers {
+  readonly GET: (request: Request) => Promise<Response>;
+  readonly POST: (request: Request) => Promise<Response>;
+}
 
 export interface AppContainer {
   readonly db: Database;
@@ -14,6 +36,16 @@ export interface AppContainer {
   readonly userSeeder: UserSeederPort;
   readonly accountBalanceRepository: AccountBalanceRepository;
   readonly getAccountBalanceUseCase: GetAccountBalanceUseCase;
+  readonly auth: BetterAuthInstance;
+  readonly authRouteHandlers: AuthRouteHandlers;
+  readonly userRepository: UserRepository;
+  readonly authService: AuthServicePort;
+  readonly sessionService: SessionServicePort;
+  readonly registerUserUseCase: RegisterUserUseCase;
+  readonly loginUserUseCase: LoginUserUseCase;
+  readonly loginDemoUseCase: LoginDemoUseCase;
+  readonly logoutUserUseCase: LogoutUserUseCase;
+  readonly updateCurrencyPreferenceUseCase: UpdateCurrencyPreferenceUseCase;
 }
 
 export interface CreateContainerOverrides {
@@ -23,7 +55,17 @@ export interface CreateContainerOverrides {
   readonly userSeeder?: UserSeederPort;
   readonly accountBalanceRepository?: AccountBalanceRepository;
   readonly getAccountBalanceUseCase?: GetAccountBalanceUseCase;
+  readonly auth?: BetterAuthInstance;
+  readonly userRepository?: UserRepository;
+  readonly authService?: AuthServicePort;
+  readonly sessionService?: SessionServicePort;
 }
+
+const DEFAULT_DEMO_ACCOUNT = {
+  name: "Demo User",
+  email: "demo@finance.app",
+  password: process.env.DEMO_USER_PASSWORD ?? "DemoFinance2024!",
+} as const;
 
 export function createContainer(
   overrides: CreateContainerOverrides = {},
@@ -33,12 +75,42 @@ export function createContainer(
   const clock = overrides.clock ?? new SystemClock();
   const userSeeder =
     overrides.userSeeder ?? new DrizzleUserSeeder(db, unitOfWork);
+
   const accountBalanceRepository =
     overrides.accountBalanceRepository ??
     new DrizzleAccountBalanceRepository(db);
   const getAccountBalanceUseCase =
     overrides.getAccountBalanceUseCase ??
     new GetAccountBalanceUseCase(accountBalanceRepository);
+
+  const auth = overrides.auth ?? createBetterAuth(db);
+  const authRouteHandlers = toNextJsHandler(auth);
+  const betterAuthAdapter = new BetterAuthAdapter(auth);
+
+  const userRepository =
+    overrides.userRepository ?? new DrizzleUserRepository(db);
+  const authService = overrides.authService ?? betterAuthAdapter;
+  const sessionService = overrides.sessionService ?? betterAuthAdapter;
+
+  const registerUserUseCase = new RegisterUserUseCase(
+    userRepository,
+    authService,
+    userSeeder,
+    unitOfWork,
+  );
+  const loginUserUseCase = new LoginUserUseCase(authService);
+  const loginDemoUseCase = new LoginDemoUseCase(
+    userRepository,
+    authService,
+    userSeeder,
+    unitOfWork,
+    DEFAULT_DEMO_ACCOUNT,
+  );
+  const logoutUserUseCase = new LogoutUserUseCase(authService);
+  const updateCurrencyPreferenceUseCase = new UpdateCurrencyPreferenceUseCase(
+    userRepository,
+    clock,
+  );
 
   return {
     db,
@@ -47,6 +119,16 @@ export function createContainer(
     userSeeder,
     accountBalanceRepository,
     getAccountBalanceUseCase,
+    auth,
+    authRouteHandlers,
+    userRepository,
+    authService,
+    sessionService,
+    registerUserUseCase,
+    loginUserUseCase,
+    loginDemoUseCase,
+    logoutUserUseCase,
+    updateCurrencyPreferenceUseCase,
   };
 }
 

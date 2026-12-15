@@ -1,12 +1,13 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/shared/presentation/lib/utils";
 import { NAV_ITEMS, isNavItemActive } from "./nav-items";
 import { NavIcon } from "./nav-icon";
 
-export function BottomNav() {
+export function BottomNav({ logoutSlot }: { logoutSlot?: ReactNode } = {}) {
   const pathname = usePathname();
 
   return (
@@ -14,7 +15,12 @@ export function BottomNav() {
       aria-label="Main navigation"
       className="fixed inset-x-0 bottom-0 z-40 h-[52px] md:h-[74px] bg-sidebar text-sidebar-foreground rounded-t-lg px-space-200 md:px-space-500 pt-space-100 lg:hidden"
     >
-      <ul className="grid h-full grid-cols-5 items-stretch">
+      <ul
+        className={cn(
+          "grid h-full items-stretch",
+          logoutSlot ? "grid-cols-6" : "grid-cols-5"
+        )}
+      >
         {NAV_ITEMS.map((item) => {
           const active = isNavItemActive(pathname, item.href);
 
@@ -46,6 +52,9 @@ export function BottomNav() {
             </li>
           );
         })}
+        {logoutSlot && (
+          <li className="flex justify-center">{logoutSlot}</li>
+        )}
       </ul>
     </nav>
   );
