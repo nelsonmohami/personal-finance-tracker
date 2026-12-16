@@ -57,7 +57,7 @@ New accounts are automatically seeded with realistic starter data (or visitors c
 - **Framework:** Next.js 16 (App Router), React 19, TypeScript 5
 - **Styling & UI:** Tailwind CSS v4, shadcn/ui (Radix UI primitives), Lucide Icons, `Public Sans` design tokens
 - **Charts & Forms:** Recharts, React Hook Form, Zod
-- **Persistence & Auth:** PostgreSQL, Prisma / Drizzle (behind Repository & `UnitOfWork` ports), Better Auth / Auth.js v5
+- **Persistence & Auth:** PostgreSQL, Drizzle ORM (behind Repository & `UnitOfWork` ports), Better Auth / Auth.js v5
 - **Testing:** Vitest (unit & integration), Playwright (E2E)
 
 For architectural decisions and layer boundaries, see [ARCHITECTURE.md](./ARCHITECTURE.md).
