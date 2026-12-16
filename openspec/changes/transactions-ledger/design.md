@@ -35,6 +35,8 @@ Repository constraints shaping this design:
 ```text
 src/shared/domain/value-objects/pagination.ts
 src/shared/tests/domain/pagination.test.ts
+src/shared/presentation/components/layout/
+└── navigation-progress-bar.tsx
 src/shared/presentation/components/ui/
 ├── input.tsx
 ├── select.tsx
@@ -104,10 +106,21 @@ When `search` is non-empty (trimmed), SQL wildcards (`\`, `%`, `_`) are escaped 
 - `TransactionsFilterBar` (search input with leading search icon and clear affordance, sort `Select`, category `Select`) and `TransactionsPagination` synchronize state to URL query parameters via `useRouter().replace` / `Link`:
   - Updating `search`, `category`, or `sort` deletes `page` (resetting to `1`).
   - Default values (`sort=latest`, `category=All Transactions`, `page=1`, empty `search`) are omitted from the query string for clean deep links (e.g., `/transactions?category=Dining%20Out`).
+  - `TransactionsPagination` passes `scroll={false}` to `<Link>` controls and triggers `window.scrollTo({ top: 0, behavior: "smooth" })` on click so pagination transitions smoothly return to the top of the ledger without abrupt scroll jumps.
+- Responsive spacing and mobile in-button active indicators:
+  - Tighten outer and card padding on tablet (`md:px-space-300 lg:px-space-500` on dashboard `<main>`, `p-space-200 md:p-space-300 lg:p-space-400` on `TransactionsLedgerView`, and compact `md` gaps/widths in `TransactionsFilterBar`) so search, Sort, and Category controls fit comfortably without squeezing on `768px` tablet viewports.
+  - On mobile (`< md`), when `sort !== "latest"` or `category !== "All Transactions"`, display an active visual indicator (a `--green` indicator dot and active border/emphasis) **inside** the Sort or Category trigger button alongside an updated `aria-label` naming the active value.
 - Responsive rows use Figma design tokens (`--white` card, `--grey-900` primary text, `--grey-500` muted text, `--grey-100` row dividers, `--green` for positive `+` amounts, `--beige-500` input borders, `focus-visible:ring-2`):
   - Desktop/tablet (`md`+): 4-column table (`Recipient / Sender`, `Category`, `Transaction Date`, `Amount`).
   - Mobile (`< md`): Stacked compact row cards (`TransactionAvatar` + name + category left, signed amount + date right).
   - `TransactionAvatar` attempts to render `avatar` and falls back cleanly on `onError` (or empty src) to a tinted initials badge so missing image files never render broken image icons.
+
+### 6. Content-Scoped Top Progress Bar (GitHub-Style)
+- Implement `NavigationProgressProvider`, `useNavigationProgress()`, and `NavigationProgressBar` in `src/shared/presentation/components/layout/navigation-progress-bar.tsx`, mounted inside the `<main>` content column in `src/app/(dashboard)/layout.tsx` (sticky/top-0 inside the flex-1 content area rather than `fixed inset-x-0` at the viewport root) so on desktop (`lg`+) it aligns flush to the right of `Sidebar` and never overlaps it.
+- Trigger `startProgress()` on internal `<Link>` clicks, URL-driven filter/sort/pagination updates, and action transitions, settling automatically when `usePathname()` / `useSearchParams()` updates or when an action finishes.
+- **Cache-hit suppression**: Delay visual reveal by ~100ms (`setTimeout`); if navigation or data settles before the delay (instant cached/prefetched reads), cancel the timer so the bar never flashes.
+- **Rationale**: Provides clear GitHub-style loading feedback for real network/DB transitions without visually covering the dark sidebar or flickering on cached navigations.
+- **Alternative considered**: Viewport-wide `fixed top-0 inset-x-0` bar (like default `nprogress`) — rejected because it overlaps the desktop `Sidebar`.
 
 ## Risks / Trade-offs
 

@@ -21,6 +21,10 @@ The system SHALL paginate each user's transaction history at a fixed size of 10 
 - **WHEN** a user is viewing page 3 and updates the search query, selected category, or sort option
 - **THEN** the active page resets to 1 and the URL query parameters update to reflect the new criteria.
 
+#### Scenario: Smooth scroll to top on pagination click
+- **WHEN** a user clicks Previous, Next, or a numbered page button in the pagination bar
+- **THEN** the viewport smoothly scrolls back to the top of the page as the target page loads.
+
 ### Requirement: Transaction Search and Category Filtering
 The system SHALL filter transactions using a case-insensitive substring match against vendor name and formatted monetary amount, combined with optional filtering across `"All Transactions"` or any canonical transaction category.
 
@@ -56,4 +60,19 @@ The system SHALL restrict all transaction queries to the authenticated user, rej
 
 #### Scenario: Currency-aware signed formatting and responsive accessibility
 - **WHEN** positive and negative transactions are rendered on desktop, tablet, or mobile viewports
-- **THEN** positive amounts display with `+` in green and negative amounts display with `-` in dark grey using the user's configured currency symbol, and all search, filter, sort, and pagination controls remain keyboard operable with visible focus indicators.
+- **THEN** positive amounts display with `+` in green and negative amounts display with `-` in dark grey using the user's configured currency symbol, tablet and desktop padding leaves filter/sort/category controls uncrowded, and all controls remain keyboard operable with visible focus indicators.
+
+#### Scenario: In-button active filter and sort indicators on mobile
+- **WHEN** a mobile user has a non-default category filter or non-default sort applied on `/transactions`
+- **THEN** the corresponding mobile Sort or Category icon button displays an active visual indicator inside the button and exposes the active selection in its accessible label.
+
+### Requirement: Content-Scoped Loading Progress Indicator
+The system SHALL display a thin top progress bar scoped to the main content area (never overlapping the desktop sidebar) during dynamic navigations and actions, and SHALL suppress it when data is served instantaneously from cache.
+
+#### Scenario: Progress bar appears on dynamic navigation or filter action without overlapping sidebar
+- **WHEN** a user triggers a route navigation, pagination change, filter/sort update, or server action that awaits non-cached data
+- **THEN** a thin progress bar animates along the top edge of the main content region to the right of the desktop sidebar and completes once the update settles.
+
+#### Scenario: Progress bar stays hidden on instant cached reads
+- **WHEN** a navigation or transition resolves instantaneously from cache within the reveal delay threshold
+- **THEN** the top progress bar does not flash or appear.

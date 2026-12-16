@@ -1,20 +1,85 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { PageHeader } from "@/shared/presentation/components/layout/page-header";
+import { Skeleton } from "@/shared/presentation/components/ui/skeleton";
+import { getContainer } from "@/infrastructure/container";
+import {
+  parseTransactionSearchParams,
+  TransactionsLedgerView,
+  type RawSearchParams,
+} from "@/features/transactions/presentation";
 
 export const metadata: Metadata = {
   title: "Transactions | Personal Finance Tracker",
 };
 
-export default function TransactionsPage() {
+interface TransactionsPageProps {
+  searchParams: Promise<RawSearchParams>;
+}
+
+function TransactionsLedgerSkeleton() {
+  return (
+    <section
+      aria-busy="true"
+      aria-label="Loading transactions"
+      className="flex flex-col gap-space-300 rounded-xl bg-white p-space-200 md:p-space-300 lg:p-space-400"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-space-200">
+        <Skeleton className="h-[45px] w-full max-w-[380px] rounded-lg" />
+        <div className="flex gap-space-200">
+          <Skeleton className="h-[45px] w-28 rounded-lg" />
+          <Skeleton className="h-[45px] w-40 rounded-lg" />
+        </div>
+      </div>
+      <div className="flex flex-col divide-y divide-grey-100">
+        {Array.from({ length: 6 }, (_, index) => (
+          <div key={index} className="flex items-center justify-between py-space-200">
+            <div className="flex items-center gap-space-200">
+              <Skeleton className="size-10 rounded-full" />
+              <Skeleton className="h-4 w-36" />
+            </div>
+            <Skeleton className="h-4 w-20" />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+async function TransactionsContent({
+  searchParams,
+}: {
+  searchParams: Promise<RawSearchParams>;
+}) {
+  const container = getContainer();
+  const [session, resolvedSearchParams] = await Promise.all([
+    container.sessionService.requireSession(),
+    searchParams,
+  ]);
+
+  const query = parseTransactionSearchParams(resolvedSearchParams);
+
+  const data = await container.listTransactionsUseCase.execute({
+    userId: session.userId,
+    search: query.search,
+    category: query.category,
+    sort: query.sort,
+    page: query.page,
+    currencyCode: session.currency,
+  });
+
+  return <TransactionsLedgerView data={data} />;
+}
+
+export default function TransactionsPage({
+  searchParams,
+}: TransactionsPageProps) {
   return (
     <>
       <PageHeader title="Transactions" />
-      <section className="rounded-xl bg-card p-space-300 md:p-space-400">
-        <p className="text-preset-4 text-muted-foreground">
-          Searchable, filterable, sortable, and paginated transactions table
-          will live here.
-        </p>
-      </section>
+      <Suspense fallback={<TransactionsLedgerSkeleton />}>
+        <TransactionsContent searchParams={searchParams} />
+      </Suspense>
     </>
   );
 }

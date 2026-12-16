@@ -10,6 +10,11 @@ export {
   type MoneyFormatOptions,
 } from "./money";
 export {
+  Pagination,
+  type PageButtonDescriptor,
+  type PaginationInput,
+} from "./pagination";
+export {
   ThemeColor,
   THEME_COLOR_CATALOG,
   type ThemeColorCssToken,
