@@ -1,0 +1,39 @@
+import type {
+  Currency,
+  Pagination,
+  TransactionCategory,
+  TransactionContext,
+} from "@/shared/domain";
+import type { Transaction } from "../entities/transaction";
+import type { TransactionSort } from "../value-objects/transaction-sort";
+
+export interface TransactionListQuery {
+  readonly userId: string;
+  readonly search?: string;
+  readonly category?: TransactionCategory | null;
+  readonly sort: TransactionSort;
+  readonly page: number;
+  readonly pageSize: number;
+  readonly currency: Currency;
+}
+
+export interface TransactionPageResult {
+  readonly items: readonly Transaction[];
+  readonly totalItems: number;
+  readonly pagination: Pagination;
+}
+
+export interface TransactionRepository {
+  findPaginated(
+    query: TransactionListQuery,
+    tx?: TransactionContext,
+  ): Promise<TransactionPageResult>;
+  findRecurringByUserId(
+    userId: string,
+    tx?: TransactionContext,
+  ): Promise<readonly Transaction[]>;
+  findLatestTransactionDate(
+    userId: string,
+    tx?: TransactionContext,
+  ): Promise<Date | null>;
+}

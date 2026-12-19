@@ -7,6 +7,10 @@ import { DrizzleUserSeeder } from "@/infrastructure/seed/user-seeder";
 import { GetAccountBalanceUseCase } from "@/features/balance/application";
 import type { AccountBalanceRepository } from "@/features/balance/domain";
 import { DrizzleAccountBalanceRepository } from "@/features/balance/infrastructure";
+import { ListTransactionsUseCase } from "@/features/transactions/application";
+import type { TransactionRepository } from "@/features/transactions/domain";
+import { DrizzleTransactionRepository } from "@/features/transactions/infrastructure";
+import { ListRecurringBillsUseCase } from "@/features/recurring-bills/application";
 import {
   CreatePotUseCase,
   DeletePotUseCase,
@@ -46,6 +50,9 @@ export interface AppContainer {
   readonly userSeeder: UserSeederPort;
   readonly accountBalanceRepository: AccountBalanceRepository;
   readonly getAccountBalanceUseCase: GetAccountBalanceUseCase;
+  readonly transactionRepository: TransactionRepository;
+  readonly listTransactionsUseCase: ListTransactionsUseCase;
+  readonly listRecurringBillsUseCase: ListRecurringBillsUseCase;
   readonly potRepository: PotRepository;
   readonly listPotsUseCase: ListPotsUseCase;
   readonly createPotUseCase: CreatePotUseCase;
@@ -72,6 +79,9 @@ export interface CreateContainerOverrides {
   readonly userSeeder?: UserSeederPort;
   readonly accountBalanceRepository?: AccountBalanceRepository;
   readonly getAccountBalanceUseCase?: GetAccountBalanceUseCase;
+  readonly transactionRepository?: TransactionRepository;
+  readonly listTransactionsUseCase?: ListTransactionsUseCase;
+  readonly listRecurringBillsUseCase?: ListRecurringBillsUseCase;
   readonly potRepository?: PotRepository;
   readonly auth?: BetterAuthInstance;
   readonly userRepository?: UserRepository;
@@ -100,6 +110,15 @@ export function createContainer(
   const getAccountBalanceUseCase =
     overrides.getAccountBalanceUseCase ??
     new GetAccountBalanceUseCase(accountBalanceRepository);
+
+  const transactionRepository =
+    overrides.transactionRepository ?? new DrizzleTransactionRepository(db);
+  const listTransactionsUseCase =
+    overrides.listTransactionsUseCase ??
+    new ListTransactionsUseCase(transactionRepository);
+  const listRecurringBillsUseCase =
+    overrides.listRecurringBillsUseCase ??
+    new ListRecurringBillsUseCase(transactionRepository, clock);
 
   const potRepository =
     overrides.potRepository ?? new DrizzlePotRepository(db);
@@ -161,6 +180,9 @@ export function createContainer(
     userSeeder,
     accountBalanceRepository,
     getAccountBalanceUseCase,
+    transactionRepository,
+    listTransactionsUseCase,
+    listRecurringBillsUseCase,
     potRepository,
     listPotsUseCase,
     createPotUseCase,
