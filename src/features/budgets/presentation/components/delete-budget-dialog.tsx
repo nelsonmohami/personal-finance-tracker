@@ -58,7 +58,7 @@ export function DeleteBudgetDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[560px] rounded-xl bg-white p-space-300 sm:p-space-400">
+      <DialogContent className="rounded-xl bg-white p-space-300 sm:max-w-[560px] md:p-space-400">
         <DialogHeader className="gap-space-200 text-left">
           <DialogTitle className="text-preset-1 text-grey-900">
             Delete &lsquo;{budget?.category ?? ""}&rsquo;?
