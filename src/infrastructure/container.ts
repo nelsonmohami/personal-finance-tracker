@@ -7,6 +7,9 @@ import { DrizzleUserSeeder } from "@/infrastructure/seed/user-seeder";
 import { GetAccountBalanceUseCase } from "@/features/balance/application";
 import type { AccountBalanceRepository } from "@/features/balance/domain";
 import { DrizzleAccountBalanceRepository } from "@/features/balance/infrastructure";
+import { ListTransactionsUseCase } from "@/features/transactions/application";
+import type { TransactionRepository } from "@/features/transactions/domain";
+import { DrizzleTransactionRepository } from "@/features/transactions/infrastructure";
 import {
   LoginDemoUseCase,
   LoginUserUseCase,
@@ -36,6 +39,8 @@ export interface AppContainer {
   readonly userSeeder: UserSeederPort;
   readonly accountBalanceRepository: AccountBalanceRepository;
   readonly getAccountBalanceUseCase: GetAccountBalanceUseCase;
+  readonly transactionRepository: TransactionRepository;
+  readonly listTransactionsUseCase: ListTransactionsUseCase;
   readonly auth: BetterAuthInstance;
   readonly authRouteHandlers: AuthRouteHandlers;
   readonly userRepository: UserRepository;
@@ -55,6 +60,8 @@ export interface CreateContainerOverrides {
   readonly userSeeder?: UserSeederPort;
   readonly accountBalanceRepository?: AccountBalanceRepository;
   readonly getAccountBalanceUseCase?: GetAccountBalanceUseCase;
+  readonly transactionRepository?: TransactionRepository;
+  readonly listTransactionsUseCase?: ListTransactionsUseCase;
   readonly auth?: BetterAuthInstance;
   readonly userRepository?: UserRepository;
   readonly authService?: AuthServicePort;
@@ -82,6 +89,12 @@ export function createContainer(
   const getAccountBalanceUseCase =
     overrides.getAccountBalanceUseCase ??
     new GetAccountBalanceUseCase(accountBalanceRepository);
+
+  const transactionRepository =
+    overrides.transactionRepository ?? new DrizzleTransactionRepository(db);
+  const listTransactionsUseCase =
+    overrides.listTransactionsUseCase ??
+    new ListTransactionsUseCase(transactionRepository);
 
   const auth = overrides.auth ?? createBetterAuth(db);
   const authRouteHandlers = toNextJsHandler(auth);
@@ -119,6 +132,8 @@ export function createContainer(
     userSeeder,
     accountBalanceRepository,
     getAccountBalanceUseCase,
+    transactionRepository,
+    listTransactionsUseCase,
     auth,
     authRouteHandlers,
     userRepository,
