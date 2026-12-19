@@ -36,4 +36,9 @@ export interface TransactionRepository {
     userId: string,
     tx?: TransactionContext,
   ): Promise<Date | null>;
+  findByUserIdAndCategories(
+    userId: string,
+    categories: readonly TransactionCategory[],
+    tx?: TransactionContext,
+  ): Promise<readonly Transaction[]>;
 }

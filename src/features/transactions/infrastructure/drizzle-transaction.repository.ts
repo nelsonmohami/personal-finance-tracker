@@ -4,12 +4,17 @@ import {
   count,
   desc,
   eq,
+  inArray,
   max,
   or,
   sql,
   type SQL,
 } from "drizzle-orm";
-import { Pagination, type TransactionContext } from "@/shared/domain";
+import {
+  Pagination,
+  type TransactionCategory,
+  type TransactionContext,
+} from "@/shared/domain";
 import type { Database } from "@/infrastructure/db/client";
 import { transactions } from "@/infrastructure/db/schema";
 import { resolveDbClient } from "@/infrastructure/db/unit-of-work";
@@ -186,5 +191,31 @@ export class DrizzleTransactionRepository implements TransactionRepository {
     }
 
     return latest instanceof Date ? new Date(latest.getTime()) : new Date(latest);
+  }
+
+  async findByUserIdAndCategories(
+    userId: string,
+    categories: readonly TransactionCategory[],
+    tx?: TransactionContext,
+  ): Promise<readonly Transaction[]> {
+    if (categories.length === 0) {
+      return [];
+    }
+
+    const executor = resolveDbClient(this.db, tx);
+    const categoryValues = categories.map((category) => category.value);
+
+    const rows = await executor
+      .select()
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          inArray(transactions.category, categoryValues),
+        ),
+      )
+      .orderBy(desc(transactions.date), asc(transactions.id));
+
+    return rows.map(TransactionMapper.toDomain);
   }
 }

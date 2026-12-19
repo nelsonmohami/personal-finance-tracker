@@ -280,6 +280,17 @@ describe.skipIf(shouldSkip)(
       const latestDate = await repository.findLatestTransactionDate(userId);
       expect(latestDate?.toISOString()).toBe("2024-08-19T14:23:11.000Z");
 
+      const byCategories = await repository.findByUserIdAndCategories(userId, [
+        TransactionCategory.create("Dining Out"),
+        TransactionCategory.create("Bills"),
+      ]);
+      expect(byCategories.map((t) => t.name)).toEqual([
+        "Savory Bites Bistro",
+        "Spark Electric Solutions",
+      ]);
+
+      expect(await repository.findByUserIdAndCategories(userId, [])).toEqual([]);
+
       const emptyUserId = await createTestUser();
       expect(await repository.findLatestTransactionDate(emptyUserId)).toBeNull();
     });
