@@ -17,7 +17,7 @@ export function Sidebar({ logoutSlot }: { logoutSlot?: ReactNode } = {}) {
       aria-label="Primary sidebar"
       data-minimized={isMinimized ? "true" : "false"}
       className={cn(
-        "group/sidebar hidden lg:flex lg:flex-col shrink-0 sticky top-0 h-screen bg-sidebar text-sidebar-foreground rounded-r-2xl pb-space-300 gap-space-300 overflow-x-clip transition-[width] duration-200 ease-in-out",
+        "group/sidebar hidden lg:flex lg:flex-col shrink-0 sticky top-0 z-30 h-screen bg-sidebar text-sidebar-foreground rounded-r-2xl pb-space-300 gap-space-300 overflow-x-clip transition-[width] duration-200 ease-in-out",
         isMinimized ? "w-[88px]" : "w-[300px]"
       )}
     >

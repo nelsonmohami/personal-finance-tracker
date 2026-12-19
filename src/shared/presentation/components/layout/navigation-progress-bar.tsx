@@ -263,8 +263,8 @@ export function NavigationProgressProvider({
 }
 
 const NOOP_PROGRESS = {
-  start: () => {},
-  done: () => {},
+  start: () => { },
+  done: () => { },
   trackAction: async <T,>(action: () => Promise<T>): Promise<T> => action(),
 };
 
@@ -305,7 +305,7 @@ const SERVER_SNAPSHOT: ProgressSnapshot = Object.freeze({
 export function NavigationProgressBar() {
   const ctx = useContext(NavigationProgressContext);
   const snapshot = useSyncExternalStore(
-    ctx ? ctx.store.subscribe : () => () => {},
+    ctx ? ctx.store.subscribe : () => () => { },
     ctx ? ctx.store.getSnapshot : () => SERVER_SNAPSHOT,
     () => SERVER_SNAPSHOT,
   );
@@ -318,7 +318,7 @@ export function NavigationProgressBar() {
       aria-valuemax={snapshot.visible ? 100 : undefined}
       aria-valuenow={snapshot.visible ? Math.round(snapshot.progress) : undefined}
       aria-hidden={!snapshot.visible}
-      className="pointer-events-none sticky top-0 z-50 -mb-[3px] h-[3px] w-full overflow-hidden"
+      className="pointer-events-none sticky top-0 z-20 -mb-[3px] h-[3px] w-full overflow-hidden"
     >
       <div
         className="h-full bg-green transition-[width,opacity] duration-200 ease-out"

@@ -18,9 +18,9 @@ export default function DashboardLayout({
         <NavigationProgressProvider>
           <div className="flex min-h-screen bg-background text-foreground">
             <Sidebar logoutSlot={<LogoutButton variant="sidebar" />} />
-            <div className="relative flex min-w-0 flex-1 flex-col">
+            <div className="relative flex min-w-0 flex-1 flex-col lg:-ml-5">
               <NavigationProgressBar />
-              <main className="flex-1 min-w-0 px-space-200 pt-space-300 pb-[76px] md:px-space-300 md:pt-space-400 md:pb-[106px] lg:px-space-500 lg:pb-space-400">
+              <main className="flex-1 min-w-0 px-space-200 pt-space-300 pb-[76px] md:px-space-300 md:pt-space-400 md:pb-[106px] lg:ml-5 lg:px-space-500 lg:pb-space-400">
                 <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-space-400">
                   {children}
                 </div>
