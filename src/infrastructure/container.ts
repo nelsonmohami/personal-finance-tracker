@@ -29,6 +29,7 @@ import {
 } from "@/features/budgets/application";
 import type { BudgetRepository } from "@/features/budgets/domain";
 import { DrizzleBudgetRepository } from "@/features/budgets/infrastructure";
+import { GetDashboardOverviewUseCase } from "@/features/overview/application";
 import {
   LoginDemoUseCase,
   LoginUserUseCase,
@@ -73,6 +74,7 @@ export interface AppContainer {
   readonly updateBudgetUseCase: UpdateBudgetUseCase;
   readonly deleteBudgetUseCase: DeleteBudgetUseCase;
   readonly getBudgetsSummaryUseCase: GetBudgetsSummaryUseCase;
+  readonly getDashboardOverviewUseCase: GetDashboardOverviewUseCase;
   readonly auth: BetterAuthInstance;
   readonly authRouteHandlers: AuthRouteHandlers;
   readonly userRepository: UserRepository;
@@ -168,6 +170,13 @@ export function createContainer(
     transactionRepository,
     clock,
   );
+  const getDashboardOverviewUseCase = new GetDashboardOverviewUseCase(
+    getAccountBalanceUseCase,
+    listPotsUseCase,
+    listTransactionsUseCase,
+    getBudgetsSummaryUseCase,
+    listRecurringBillsUseCase,
+  );
 
   const auth = overrides.auth ?? createBetterAuth(db);
   const authRouteHandlers = toNextJsHandler(auth);
@@ -220,6 +229,7 @@ export function createContainer(
     updateBudgetUseCase,
     deleteBudgetUseCase,
     getBudgetsSummaryUseCase,
+    getDashboardOverviewUseCase,
     auth,
     authRouteHandlers,
     userRepository,
