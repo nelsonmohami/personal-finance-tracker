@@ -28,5 +28,6 @@ export interface AuthSession {
   readonly userId: string;
   readonly name: string;
   readonly email: string;
+  readonly image?: string | null;
   readonly currency: CurrencyCode;
 }

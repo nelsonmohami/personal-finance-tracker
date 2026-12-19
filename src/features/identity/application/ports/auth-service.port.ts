@@ -13,6 +13,12 @@ export interface SignInAuthAccountInput {
   readonly password: string;
 }
 
+export interface ChangeAuthPasswordInput {
+  readonly currentPassword: string;
+  readonly newPassword: string;
+  readonly revokeOtherSessions?: boolean;
+}
+
 export interface AuthServiceResult {
   readonly user: User;
 }
@@ -27,5 +33,6 @@ export interface AuthServicePort {
   ensureDemoAccount(
     input: RegisterAuthAccountInput,
   ): Promise<AuthServiceResult>;
+  changePassword(input: ChangeAuthPasswordInput): Promise<void>;
   signOut(): Promise<void>;
 }

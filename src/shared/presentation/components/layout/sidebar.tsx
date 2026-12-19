@@ -1,14 +1,20 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/shared/presentation/lib/utils";
+import { UserAvatar } from "@/shared/presentation/components/ui/user-avatar";
 import { NAV_ITEMS, isNavItemActive } from "./nav-items";
 import { NavIcon } from "./nav-icon";
 
-export function Sidebar({ logoutSlot }: { logoutSlot?: ReactNode } = {}) {
+export interface NavUserSummary {
+  readonly name: string;
+  readonly image?: string | null;
+}
+
+export function Sidebar({ user }: { user?: NavUserSummary } = {}) {
   const pathname = usePathname();
   const [isMinimized, setIsMinimized] = useState(false);
 
@@ -101,14 +107,42 @@ export function Sidebar({ logoutSlot }: { logoutSlot?: ReactNode } = {}) {
         </ul>
       </nav>
 
-      {/* Footer Actions: Logout & Minimize / Expand Toggle */}
+      {/* Footer Actions: Profile & Minimize / Expand Toggle */}
       <div
         className={cn(
           "mt-auto flex flex-col gap-space-50",
           isMinimized ? "pr-space-100" : "pr-space-300"
         )}
       >
-        {logoutSlot}
+        <Link
+          href="/profile"
+          aria-current={isNavItemActive(pathname, "/profile") ? "page" : undefined}
+          aria-label={isMinimized ? `${user?.name ?? "Profile"} — Profile` : undefined}
+          title={isMinimized ? `${user?.name ?? "Profile"} — Profile` : undefined}
+          className={cn(
+            "group flex h-[56px] items-center gap-space-200 rounded-r-xl border-l-4 pl-[24px] py-space-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-inset",
+            isMinimized ? "pr-0" : "pr-space-400",
+            isNavItemActive(pathname, "/profile")
+              ? "bg-sidebar-accent border-sidebar-primary text-sidebar-accent-foreground"
+              : "border-transparent text-sidebar-foreground hover:text-white"
+          )}
+        >
+          <UserAvatar
+            name={user?.name ?? "User"}
+            image={user?.image}
+            size="md"
+            className={cn(
+              isNavItemActive(pathname, "/profile")
+                ? "ring-2 ring-sidebar-primary"
+                : "ring-1 ring-white/25"
+            )}
+          />
+          {!isMinimized && (
+            <span className="text-preset-3 truncate">
+              {user?.name ?? "Profile"}
+            </span>
+          )}
+        </Link>
         <button
           type="button"
           onClick={() => setIsMinimized((prev) => !prev)}

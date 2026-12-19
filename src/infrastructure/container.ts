@@ -30,11 +30,15 @@ import {
 import type { BudgetRepository } from "@/features/budgets/domain";
 import { DrizzleBudgetRepository } from "@/features/budgets/infrastructure";
 import {
+  ChangePasswordUseCase,
+  DeleteAccountUseCase,
+  GetUserProfileUseCase,
   LoginDemoUseCase,
   LoginUserUseCase,
   LogoutUserUseCase,
   RegisterUserUseCase,
   UpdateCurrencyPreferenceUseCase,
+  UpdateProfileUseCase,
   type AuthServicePort,
   type SessionServicePort,
 } from "@/features/identity/application";
@@ -83,6 +87,10 @@ export interface AppContainer {
   readonly loginDemoUseCase: LoginDemoUseCase;
   readonly logoutUserUseCase: LogoutUserUseCase;
   readonly updateCurrencyPreferenceUseCase: UpdateCurrencyPreferenceUseCase;
+  readonly getUserProfileUseCase: GetUserProfileUseCase;
+  readonly updateProfileUseCase: UpdateProfileUseCase;
+  readonly changePasswordUseCase: ChangePasswordUseCase;
+  readonly deleteAccountUseCase: DeleteAccountUseCase;
 }
 
 export interface CreateContainerOverrides {
@@ -197,6 +205,25 @@ export function createContainer(
     userRepository,
     clock,
   );
+  const getUserProfileUseCase = new GetUserProfileUseCase(
+    userRepository,
+    DEFAULT_DEMO_ACCOUNT.email,
+  );
+  const updateProfileUseCase = new UpdateProfileUseCase(
+    userRepository,
+    clock,
+    DEFAULT_DEMO_ACCOUNT.email,
+  );
+  const changePasswordUseCase = new ChangePasswordUseCase(
+    userRepository,
+    authService,
+    DEFAULT_DEMO_ACCOUNT.email,
+  );
+  const deleteAccountUseCase = new DeleteAccountUseCase(
+    userRepository,
+    authService,
+    DEFAULT_DEMO_ACCOUNT.email,
+  );
 
   return {
     db,
@@ -230,6 +257,10 @@ export function createContainer(
     loginDemoUseCase,
     logoutUserUseCase,
     updateCurrencyPreferenceUseCase,
+    getUserProfileUseCase,
+    updateProfileUseCase,
+    changePasswordUseCase,
+    deleteAccountUseCase,
   };
 }
 

@@ -147,6 +147,18 @@ describe.skipIf(shouldSkip)(
       expect(updated.currency.code).toBe("USD");
       expect(updated.updatedAt.toISOString()).toBe(updatedAt.toISOString());
 
+      const profileUpdatedAt = new Date("2024-08-22T10:00:00.000Z");
+      const profileUpdated = await repository.updateProfile(
+        id,
+        { name: "Updated Name", image: "preset:#277c78" },
+        profileUpdatedAt,
+      );
+      expect(profileUpdated.name).toBe("Updated Name");
+      expect(profileUpdated.image).toBe("preset:#277c78");
+      expect(profileUpdated.updatedAt.toISOString()).toBe(
+        profileUpdatedAt.toISOString(),
+      );
+
       await expect(
         repository.updateCurrency(
           "non-existent-user",
