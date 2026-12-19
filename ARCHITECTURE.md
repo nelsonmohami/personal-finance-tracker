@@ -141,7 +141,8 @@ src/
 │   │   ├── transactions/page.tsx             # Calls ListTransactionsUseCase
 │   │   ├── budgets/page.tsx                  # Calls GetBudgetsSummaryUseCase
 │   │   ├── pots/page.tsx                     # Calls ListPotsUseCase
-│   │   └── recurring-bills/page.tsx          # Calls ListRecurringBillsUseCase
+│   │   ├── recurring-bills/page.tsx          # Calls ListRecurringBillsUseCase
+│   │   └── profile/page.tsx                  # User Profile, Currency, Security & Account Deletion
 │   ├── api/auth/[...all]/route.ts
 │   ├── layout.tsx                            # Root layout + Public Sans + Toaster
 │   └── globals.css                           # Tailwind v4 + Figma design tokens
@@ -177,15 +178,15 @@ src/
     │   │   ├── value-objects/email.ts
     │   │   └── repositories/user.repository.ts
     │   ├── application/
-    │   │   ├── ports/                        # PasswordHasher, SessionService
-    │   │   └── use-cases/                    # RegisterUserUseCase, LoginUserUseCase, LoginDemoUseCase
+    │   │   ├── ports/                        # AuthServicePort, SessionServicePort
+    │   │   └── use-cases/                    # Register, Login, LoginDemo, Logout, UpdateCurrency, UpdateProfile, ChangePassword, DeleteAccount
     │   ├── infrastructure/
     │   │   ├── auth-adapter.ts               # Auth library integration
     │   │   └── drizzle-user.repository.ts
     │   ├── presentation/
-    │   │   ├── actions/auth.actions.ts       # Thin Server Actions
-    │   │   ├── schemas/auth.schema.ts        # Zod boundary validation
-    │   │   └── components/                   # LoginForm, SignupForm
+    │   │   ├── actions/                      # auth.actions.ts, profile.actions.ts
+    │   │   ├── schemas/                      # auth.schema.ts, profile.schema.ts
+    │   │   └── components/                   # LoginForm, SignupForm, ProfileView, ProfileDetailsCard, CurrencyCard, SecurityCard, DeleteAccountDialog
     │   └── tests/
     │       ├── domain/                       # User & Email invariant tests
     │       ├── application/                  # RegisterUser (verifies seeding) & Login tests

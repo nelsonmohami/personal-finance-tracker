@@ -31,8 +31,7 @@ export function createBetterAuth(db: Database) {
     },
     session: {
       cookieCache: {
-        enabled: true,
-        maxAge: 5 * 60,
+        enabled: false,
       },
     },
     plugins: [nextCookies()],

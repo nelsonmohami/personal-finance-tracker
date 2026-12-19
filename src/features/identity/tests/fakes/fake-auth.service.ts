@@ -2,12 +2,14 @@ import {
   ConflictError,
   Currency,
   UnauthorizedError,
+  ValidationError,
 } from "@/shared/domain";
 import type { Clock } from "@/shared/application/ports";
 import { Email, User } from "@/features/identity/domain";
 import type {
   AuthServicePort,
   AuthServiceResult,
+  ChangeAuthPasswordInput,
   RegisterAuthAccountInput,
   SignInAuthAccountInput,
 } from "@/features/identity/application";
@@ -84,6 +86,23 @@ export class FakeAuthService implements AuthServicePort {
       });
     }
     return this.registerWithEmailPassword(input);
+  }
+
+  async changePassword(input: ChangeAuthPasswordInput): Promise<void> {
+    if (!this._currentUserId) {
+      throw new UnauthorizedError("Authentication required.");
+    }
+    const user = await this.userRepository.findById(this._currentUserId);
+    if (!user) {
+      throw new UnauthorizedError("Authentication required.");
+    }
+    const storedPassword = this.passwordsByEmail.get(user.email.value);
+    if (storedPassword !== input.currentPassword) {
+      throw new ValidationError("Current password is incorrect.", {
+        currentPassword: "Current password is incorrect.",
+      });
+    }
+    this.passwordsByEmail.set(user.email.value, input.newPassword);
   }
 
   async signOut(): Promise<void> {

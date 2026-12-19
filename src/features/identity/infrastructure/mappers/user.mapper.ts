@@ -10,6 +10,7 @@ export class UserMapper {
       id: row.id,
       name: row.name,
       email: Email.create(row.email),
+      image: row.image ?? null,
       currency: Currency.fromCode(row.currency),
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,

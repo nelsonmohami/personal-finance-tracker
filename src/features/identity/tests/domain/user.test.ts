@@ -88,4 +88,28 @@ describe("User", () => {
       user.changeCurrency(Currency.fromCode("EUR"), new Date("invalid")),
     ).toThrow(ValidationError);
   });
+
+  it("renames user within 60 characters and updates avatar image", () => {
+    const user = User.create({
+      id: "user-1",
+      name: "Sarah Connor",
+      email,
+      createdAt,
+      updatedAt,
+    });
+
+    const nextDate = new Date("2024-08-21T09:00:00.000Z");
+    user.rename("  Sarah J. Connor  ", nextDate);
+    user.changeImage("preset:#277c78", nextDate);
+
+    expect(user.name).toBe("Sarah J. Connor");
+    expect(user.image).toBe("preset:#277c78");
+    expect(user.updatedAt.toISOString()).toBe(nextDate.toISOString());
+
+    user.changeImage("   ", nextDate);
+    expect(user.image).toBeNull();
+
+    expect(() => user.rename("a".repeat(61), nextDate)).toThrow(ValidationError);
+    expect(() => user.rename("   ", nextDate)).toThrow(ValidationError);
+  });
 });

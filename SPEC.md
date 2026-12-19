@@ -12,7 +12,7 @@
 Personal Finance Tracker is a full-stack personal finance web application that helps individuals monitor cash flow, stay within monthly category budgets, build dedicated savings pots, and track monthly recurring bills from a single responsive workspace.
 
 ### 1.2 In-Scope Capabilities
-1. **Authentication, Onboarding & Preferences (`identity`)** — Account registration, login, demo-account exploration, route protection, per-user data isolation, configurable display currency (defaulting to `ZAR`), and automatic starter dataset seeding.
+1. **Authentication, Onboarding, Profile & Preferences (`identity`)** — Account registration, login, demo-account exploration, route protection, per-user data isolation, user profile management (display name, avatar), configurable display currency (defaulting to `ZAR`), password security, account deletion, and automatic starter dataset seeding.
 2. **Account Balance (`balance`)** — Tracking current available balance, total income, and total expenses, kept atomically consistent with savings pot transfers.
 3. **Overview Dashboard (`overview`)** — Unified at-a-glance summary of balances, savings pots, category budgets, recent transactions, and recurring bills with deep links to detail pages.
 4. **Transactions Ledger (`transactions`)** — Searchable, category-filterable, sortable, paginated transaction history synced with URL query parameters.
@@ -142,7 +142,7 @@ The system SHALL authenticate existing users at `/login` via email/password and 
   - **THEN** the system authenticates into a pre-seeded demo account and redirects to `/`.
 
 #### Requirement: Route Protection & Data Isolation
-The system SHALL protect all dashboard routes (`/`, `/transactions`, `/budgets`, `/pots`, `/recurring-bills`) and all mutating Server Actions behind valid session verification, scoping every read and write query by the authenticated `userId`.
+The system SHALL protect all dashboard routes (`/`, `/transactions`, `/budgets`, `/pots`, `/recurring-bills`, `/profile`) and all mutating Server Actions behind valid session verification, scoping every read and write query by the authenticated `userId`.
 
 - **Scenario: Unauthenticated access to dashboard route**
   - **WHEN** an unauthenticated visitor navigates to any route in `(dashboard)`
@@ -153,6 +153,36 @@ The system SHALL protect all dashboard routes (`/`, `/transactions`, `/budgets`,
 - **Scenario: Cross-user isolation**
   - **WHEN** an authenticated user attempts to read, update, or delete a budget or pot belonging to another user
   - **THEN** the system denies access (`NotFoundError`) and makes no state changes.
+
+#### Requirement: User Profile Management (`/profile`)
+The system SHALL provide an authenticated `/profile` page where users can view their account details (display name, read-only email, member-since date, avatar) and update their display name (`1..60` trimmed characters) and avatar preset/selection.
+
+- **Scenario: Updating display name and avatar**
+  - **WHEN** an authenticated user updates their display name or selects a different avatar preset on `/profile` and saves
+  - **THEN** the changes persist on the `User` record, `/profile` and dashboard layout revalidate, and a confirmation toast is displayed.
+- **Scenario: Invalid display name**
+  - **WHEN** a user submits an empty display name or a name exceeding 60 characters
+  - **THEN** the system rejects the update with `ValidationError` and displays an inline field error without modifying stored profile data.
+
+#### Requirement: Password Security & Session Sign-Out
+The system SHALL allow authenticated non-demo users to change their password on `/profile` by supplying their current password and a new password (`>= 8` characters) with confirmation, and SHALL allow signing out from `/profile`.
+
+- **Scenario: Changing password with valid current password**
+  - **WHEN** an authenticated non-demo user submits their correct current password and a valid matching new password (`>= 8` characters)
+  - **THEN** the password hash updates via the auth provider, optional other-device sessions are revoked, and a success toast is shown.
+- **Scenario: Incorrect current password**
+  - **WHEN** a user submits an incorrect current password
+  - **THEN** the system rejects the change and displays an inline error on the current password field.
+- **Scenario: Demo account protection**
+  - **WHEN** the authenticated user is the shared demo account (`demo@finance.app`)
+  - **THEN** password changes and account deletion are disabled and rejected server-side with a clear notice so shared demo credentials remain intact.
+
+#### Requirement: Permanent Account Deletion (Danger Zone)
+The system SHALL allow authenticated non-demo users to permanently delete their account from `/profile` after explicit confirmation (typing their account email in a confirmation dialog), atomically cascading deletion across all user-owned records and clearing their session.
+
+- **Scenario: Confirming permanent account deletion**
+  - **WHEN** an authenticated non-demo user confirms deletion by matching their account email in the Delete Account dialog
+  - **THEN** the system deletes the `User` record (cascading `sessions`, `accounts`, `account_balances`, `transactions`, `budgets`, and `pots`), clears the auth session, and redirects to `/login`.
 
 ---
 
@@ -352,9 +382,9 @@ All monetary columns store **integer cents**. Every user-owned table scopes reco
 ## 5. UI, Navigation, Accessibility & Non-Functional Requirements
 
 ### 5.1 Responsive Layout & Navigation (`ui-shell`)
-- **Desktop (`>= 1024px` / `lg`)**: Sticky left `Sidebar` (`300px` expanded, `88px` minimized via toggle button with `aria-expanded`) on `--grey-900` background, active item styled with `--beige-100` fill and `--green` left border.
-- **Tablet (`768px–1023px` / `md`)**: Fixed bottom navigation bar (`74px` height) displaying icons and text labels for all 5 routes.
-- **Mobile (`< 768px`)**: Fixed bottom navigation bar (`52px` height) displaying icons with `sr-only` labels for all 5 routes.
+- **Desktop (`>= 1024px` / `lg`)**: Sticky left `Sidebar` (`300px` expanded, `88px` minimized via toggle button with `aria-expanded`) on `--grey-900` background, active item styled with `--beige-100` fill and `--green` left border, with a **Profile** (`/profile`) link and Logout action in the sidebar footer.
+- **Tablet (`768px–1023px` / `md`)**: Fixed bottom navigation bar (`74px` height) displaying icons and text labels for the 5 primary routes plus **Profile** (`/profile`).
+- **Mobile (`< 768px`)**: Fixed bottom navigation bar (`52px` height) displaying icons with `sr-only` labels for the 5 primary routes plus **Profile** (`/profile`, where Logout is also accessible).
 - **Content Container**: Centered max-width `1440px` over `--beige-100` canvas with `--white` rounded cards (`rounded-xl`).
 
 ### 5.2 Accessibility & Validation
@@ -372,9 +402,9 @@ All monetary columns store **integer cents**. Every user-owned table scopes reco
 
 | Capability / Area | Status | Notes |
 | :--- | :--- | :--- |
-| Design System & Figma Tokens (`src/app/globals.css`, `shadcn/ui`) | **Implemented** | Public Sans typography, text presets 1–5, color/spacing/radius tokens configured |
-| Responsive Dashboard Shell (`Sidebar`, `BottomNav`, `PageHeader`) | **Implemented** | Desktop collapsible sidebar, tablet/mobile bottom nav, active route styling |
-| Dashboard Route Scaffolding (`/`, `/transactions`, `/budgets`, `/pots`, `/recurring-bills`) | **Implemented** | Page routes and metadata wired; feature widgets pending |
-| Shared Domain Kernel (`Money`, `Currency`, `ThemeColor`, `TransactionCategory`, `ReferenceDatePolicy`) | **Planned** | Ready to build per Section 2 |
-| Persistence & Auth (`PostgreSQL`, ORM, `identity`, starter seeder) | **Planned** | Ready to build per Sections 3.1 & 4 |
-| Feature Modules (`balance`, `transactions`, `budgets`, `pots`, `recurring-bills`, `overview`) | **Planned** | Ready to build incrementally via OpenSpec changes |
+| Design System & Figma Tokens (`src/app/globals.css`, `shadcn/ui`) | **Implemented** | Public Sans typography, text presets 1–5, color/spacing/radius tokens, `sonner` toasts, pointer cursor config |
+| Responsive Dashboard Shell (`Sidebar`, `BottomNav`, `PageHeader`, `NavigationProgressBar`) | **Implemented** | Desktop collapsible sidebar, tablet/mobile bottom nav, active route styling, top navigation progress bar |
+| Shared Domain Kernel (`Money`, `Currency`, `ThemeColor`, `TransactionCategory`, `Pagination`, `ReferenceDatePolicy`) | **Implemented** | Pure TypeScript value objects, policy, and domain error taxonomy |
+| Persistence & Auth (`PostgreSQL`, Drizzle ORM, `identity`, starter seeder) | **Implemented** | Better Auth + Drizzle repositories + `UnitOfWork` + starter dataset seeding |
+| Core Feature Modules (`balance`, `transactions`, `recurring-bills`, `pots`, `budgets`, `overview`) | **Implemented** | Full Clean Architecture / DDD modules with unit & PostgreSQL integration tests |
+| User Profile & Settings (`/profile`) | **Proposed** | Tracked via OpenSpec change `user-profile-settings` |

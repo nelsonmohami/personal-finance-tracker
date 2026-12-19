@@ -11,6 +11,7 @@ import type {
   AuthServicePort,
   AuthServiceResult,
   AuthSession,
+  ChangeAuthPasswordInput,
   RegisterAuthAccountInput,
   SessionServicePort,
   SignInAuthAccountInput,
@@ -123,6 +124,33 @@ export class BetterAuthAdapter implements AuthServicePort, SessionServicePort {
     }
   }
 
+  async changePassword(input: ChangeAuthPasswordInput): Promise<void> {
+    try {
+      await this.auth.api.changePassword({
+        body: {
+          currentPassword: input.currentPassword,
+          newPassword: input.newPassword,
+          revokeOtherSessions: input.revokeOtherSessions ?? true,
+        },
+        headers: await headers(),
+      });
+    } catch (error) {
+      if (error instanceof APIError) {
+        const code = (error.body as { code?: string } | undefined)?.code;
+        if (
+          error.statusCode === 400 ||
+          error.statusCode === 401 ||
+          code === "INVALID_PASSWORD"
+        ) {
+          throw new ValidationError("Current password is incorrect.", {
+            currentPassword: "Current password is incorrect.",
+          });
+        }
+      }
+      throw error;
+    }
+  }
+
   async signOut(): Promise<void> {
     await this.auth.api.signOut({
       headers: await headers(),
@@ -132,6 +160,7 @@ export class BetterAuthAdapter implements AuthServicePort, SessionServicePort {
   async getCurrentSession(): Promise<AuthSession | null> {
     const sessionData = await this.auth.api.getSession({
       headers: await headers(),
+      query: { disableCookieCache: true },
     });
 
     if (!sessionData?.user) {
@@ -146,6 +175,7 @@ export class BetterAuthAdapter implements AuthServicePort, SessionServicePort {
       userId: sessionData.user.id,
       name: sessionData.user.name,
       email: Email.create(sessionData.user.email).value,
+      image: sessionData.user.image ?? null,
       currency: currency.code,
     };
   }

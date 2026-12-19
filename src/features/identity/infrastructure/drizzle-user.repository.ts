@@ -7,7 +7,12 @@ import {
 import type { Database } from "@/infrastructure/db/client";
 import { users } from "@/infrastructure/db/schema";
 import { resolveDbClient } from "@/infrastructure/db/unit-of-work";
-import type { Email, User, UserRepository } from "@/features/identity/domain";
+import type {
+  Email,
+  UpdateUserProfileData,
+  User,
+  UserRepository,
+} from "@/features/identity/domain";
 import { UserMapper } from "./mappers/user.mapper";
 
 export class DrizzleUserRepository implements UserRepository {
@@ -57,6 +62,32 @@ export class DrizzleUserRepository implements UserRepository {
       .update(users)
       .set({
         currency: currency.code,
+        updatedAt,
+      })
+      .where(eq(users.id, userId))
+      .returning();
+
+    const updated = rows[0];
+    if (!updated) {
+      throw new NotFoundError("User account not found.", { userId });
+    }
+
+    return UserMapper.toDomain(updated);
+  }
+
+  async updateProfile(
+    userId: string,
+    data: UpdateUserProfileData,
+    updatedAt: Date,
+    tx?: TransactionContext,
+  ): Promise<User> {
+    const executor = resolveDbClient(this.db, tx);
+
+    const rows = await executor
+      .update(users)
+      .set({
+        name: data.name,
+        image: data.image,
         updatedAt,
       })
       .where(eq(users.id, userId))
