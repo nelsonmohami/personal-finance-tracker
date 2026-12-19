@@ -10,6 +10,7 @@ import { DrizzleAccountBalanceRepository } from "@/features/balance/infrastructu
 import { ListTransactionsUseCase } from "@/features/transactions/application";
 import type { TransactionRepository } from "@/features/transactions/domain";
 import { DrizzleTransactionRepository } from "@/features/transactions/infrastructure";
+import { ListRecurringBillsUseCase } from "@/features/recurring-bills/application";
 import {
   LoginDemoUseCase,
   LoginUserUseCase,
@@ -41,6 +42,7 @@ export interface AppContainer {
   readonly getAccountBalanceUseCase: GetAccountBalanceUseCase;
   readonly transactionRepository: TransactionRepository;
   readonly listTransactionsUseCase: ListTransactionsUseCase;
+  readonly listRecurringBillsUseCase: ListRecurringBillsUseCase;
   readonly auth: BetterAuthInstance;
   readonly authRouteHandlers: AuthRouteHandlers;
   readonly userRepository: UserRepository;
@@ -62,6 +64,7 @@ export interface CreateContainerOverrides {
   readonly getAccountBalanceUseCase?: GetAccountBalanceUseCase;
   readonly transactionRepository?: TransactionRepository;
   readonly listTransactionsUseCase?: ListTransactionsUseCase;
+  readonly listRecurringBillsUseCase?: ListRecurringBillsUseCase;
   readonly auth?: BetterAuthInstance;
   readonly userRepository?: UserRepository;
   readonly authService?: AuthServicePort;
@@ -95,6 +98,9 @@ export function createContainer(
   const listTransactionsUseCase =
     overrides.listTransactionsUseCase ??
     new ListTransactionsUseCase(transactionRepository);
+  const listRecurringBillsUseCase =
+    overrides.listRecurringBillsUseCase ??
+    new ListRecurringBillsUseCase(transactionRepository, clock);
 
   const auth = overrides.auth ?? createBetterAuth(db);
   const authRouteHandlers = toNextJsHandler(auth);
@@ -134,6 +140,7 @@ export function createContainer(
     getAccountBalanceUseCase,
     transactionRepository,
     listTransactionsUseCase,
+    listRecurringBillsUseCase,
     auth,
     authRouteHandlers,
     userRepository,

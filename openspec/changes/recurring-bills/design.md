@@ -6,7 +6,7 @@ See `proposal.md` for motivation and scope. `recurring-bills` builds on:
 - `shared-domain-kernel` (`Money`, `Currency`, `ReferenceDatePolicy`, `TransactionCategory`, `ValidationError`)
 - `database-infrastructure` (`Clock` port, `SystemClock`, `src/infrastructure/container.ts`)
 - `identity-auth` (`SessionServicePort.requireSession()` returning `{ userId, name, email, currency }`)
-- `transactions-ledger` (`Transaction`, `TransactionRepository.findRecurringByUserId`, `TransactionRepository.findLatestTransactionDate`, `InMemoryTransactionRepository`, and shared UI primitives `Input`, `Select`, `TransactionAvatar`)
+- `transactions-ledger` (merged on this branch: `Transaction`, `TransactionRepository.findRecurringByUserId`, `TransactionRepository.findLatestTransactionDate`, `DrizzleTransactionRepository` wired as `container.transactionRepository`, `InMemoryTransactionRepository`, `buildTransaction`, shared `shadcn/ui` primitives `Table`, `Input`, `Select`, `Button`, `Skeleton`, `TransactionAvatar`, and `useNavigationProgress()`)
 
 Repository constraints shaping this design:
 - `ARCHITECTURE.md` Section 2 specifies that `recurring-bills` intentionally omits an `infrastructure/` folder and reads via `TransactionRepository` from `transactions`.
@@ -87,7 +87,9 @@ Because `eslint.config.mjs` disallows cross-feature imports inside `feature-doma
 
 ### 5. `RecurringBillSort`, URL-Synced Query State, & Responsive Layout
 - `RecurringBillSort` (`latest`, `oldest`, `atoz`, `ztoa`, `highest`, `lowest`) maps `latest` to `dueDay` ascending (`1..31`) and `oldest` to `dueDay` descending (`31..1`) per `SPEC.md` Section 3.7, `atoz`/`ztoa` to case-insensitive vendor `name`, and `highest`/`lowest` to `amountCents` descending/ascending (with `dueDay ASC, name ASC, id ASC` tie-breakers).
-- `src/app/(dashboard)/recurring-bills/page.tsx` renders static `<PageHeader title="Recurring Bills" />` and wraps `<RecurringBillsContent searchParams={props.searchParams} />` inside `<Suspense>`. `recurringBillsQuerySchema` safely coerces malformed `sort` values back to `"latest"`.
+- `src/app/(dashboard)/recurring-bills/page.tsx` renders static `<PageHeader title="Recurring Bills" />` and wraps `<RecurringBillsContent searchParams={props.searchParams} />` inside `<Suspense>` with a `shadcn/ui` `Skeleton` fallback. `recurringBillsQuerySchema` safely coerces malformed `sort` values back to `"latest"`.
+- Presentation components compose `shadcn/ui` `Table`, `Input`, `Select`, `Button`, `Skeleton`, and `TransactionAvatar`, and trigger `useNavigationProgress().start()` on URL-synced search/sort changes whenever the target URL differs from current.
+- Search and sort controls match `/transactions` ergonomics: widened search input (`type="text" inputMode="search"`, trailing `Search`/`X` swap, `pr-10`), compact `45px × 45px` mobile Sort icon button (hiding the trailing chevron on `< md`) with an in-button `--green` active dot and `--grey-900` fill when `sort !== "latest"`, and `p-space-200 md:p-space-300 lg:p-space-400` card padding.
 - Layout adapts cleanly across viewports using Figma tokens:
   - Desktop (`lg`+): 2-column grid (`337px` summary column + fluid table card). Left column stacks the dark `--grey-900` `Total Bills` card (receipt icon + `R384.98`) above the white `Summary` card (`Paid Bills`, `Total Upcoming`, and `--red` `Due Soon`).
   - Tablet (`md`): Side-by-side summary cards above the full-width table card.
@@ -95,6 +97,6 @@ Because `eslint.config.mjs` disallows cross-feature imports inside `feature-doma
 
 ## Risks / Trade-offs
 
-- **Cross-feature compile-time dependency on `transactions-ledger`** → `recurring-bills/application` and `tests/application` depend on `TransactionRepository` (`findRecurringByUserId`, `findLatestTransactionDate`) and `InMemoryTransactionRepository`, so `transactions-ledger` must be merged before implementing `recurring-bills`.
+- **Cross-feature dependency on `transactions-ledger`** → Resolved on this branch via the merge of `feat/transactions-ledger`, making `TransactionRepository`, `container.transactionRepository`, `InMemoryTransactionRepository`, `buildTransaction`, and shared `shadcn/ui` primitives directly available.
 - **Same-month day boundary vs cross-month wrap-around** → `SPEC.md` Section 3.7 specifies pure day-of-month comparison (`dueDay <= referenceDay`, `referenceDay < dueDay <= referenceDay + 5`); if future requirements introduce month-boundary wrap-around (e.g., day 29 looking ahead to day 2), it can be isolated inside `RecurringBillStatusPolicy` without changing DTOs or UI.
 - **Repeated vendor names differing only by case or whitespace** → Normalizing the deduplication key with `name.trim().toLowerCase()` while preserving the latest occurrence's display `name` avoids duplicate vendor rows from inconsistent casing.

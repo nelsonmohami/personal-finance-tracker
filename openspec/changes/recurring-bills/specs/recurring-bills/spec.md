@@ -49,3 +49,7 @@ The system SHALL filter visible recurring bills by case-insensitive vendor name 
 #### Scenario: Status indicators and responsive accessibility
 - **WHEN** Paid, Due Soon, and Upcoming bills render on desktop, tablet, or mobile viewports
 - **THEN** Paid rows show a green check indicator, Due Soon rows show a red alert indicator and red amount text, empty search matches show a clear-search prompt, and all controls remain keyboard operable with visible focus rings.
+
+#### Scenario: In-button active sort indicator on mobile
+- **WHEN** a mobile user selects a non-default sort order on `/recurring-bills`
+- **THEN** the compact mobile Sort icon button displays an active visual indicator inside the button and exposes the active sort label in its accessible name.
