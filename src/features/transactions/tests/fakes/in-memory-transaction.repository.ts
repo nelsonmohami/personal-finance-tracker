@@ -1,6 +1,7 @@
 import {
   Pagination,
   type Currency,
+  type TransactionCategory,
   type TransactionContext,
 } from "@/shared/domain";
 import {
@@ -193,5 +194,24 @@ export class InMemoryTransactionRepository implements TransactionRepository {
     }
 
     return latest ? new Date(latest.getTime()) : null;
+  }
+
+  async findByUserIdAndCategories(
+    userId: string,
+    categories: readonly TransactionCategory[],
+    _tx?: TransactionContext,
+  ): Promise<readonly Transaction[]> {
+    void _tx;
+
+    if (categories.length === 0) {
+      return [];
+    }
+
+    const allowed = new Set(categories.map((category) => category.value));
+
+    return this.items
+      .filter((tx) => tx.userId === userId && allowed.has(tx.category.value))
+      .sort(compareByTieBreaker)
+      .map(cloneTransaction);
   }
 }

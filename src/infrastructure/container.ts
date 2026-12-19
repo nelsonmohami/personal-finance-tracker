@@ -22,6 +22,14 @@ import {
 import type { PotRepository } from "@/features/pots/domain";
 import { DrizzlePotRepository } from "@/features/pots/infrastructure";
 import {
+  CreateBudgetUseCase,
+  DeleteBudgetUseCase,
+  GetBudgetsSummaryUseCase,
+  UpdateBudgetUseCase,
+} from "@/features/budgets/application";
+import type { BudgetRepository } from "@/features/budgets/domain";
+import { DrizzleBudgetRepository } from "@/features/budgets/infrastructure";
+import {
   LoginDemoUseCase,
   LoginUserUseCase,
   LogoutUserUseCase,
@@ -60,6 +68,11 @@ export interface AppContainer {
   readonly deletePotUseCase: DeletePotUseCase;
   readonly depositToPotUseCase: DepositToPotUseCase;
   readonly withdrawFromPotUseCase: WithdrawFromPotUseCase;
+  readonly budgetRepository: BudgetRepository;
+  readonly createBudgetUseCase: CreateBudgetUseCase;
+  readonly updateBudgetUseCase: UpdateBudgetUseCase;
+  readonly deleteBudgetUseCase: DeleteBudgetUseCase;
+  readonly getBudgetsSummaryUseCase: GetBudgetsSummaryUseCase;
   readonly auth: BetterAuthInstance;
   readonly authRouteHandlers: AuthRouteHandlers;
   readonly userRepository: UserRepository;
@@ -83,6 +96,7 @@ export interface CreateContainerOverrides {
   readonly listTransactionsUseCase?: ListTransactionsUseCase;
   readonly listRecurringBillsUseCase?: ListRecurringBillsUseCase;
   readonly potRepository?: PotRepository;
+  readonly budgetRepository?: BudgetRepository;
   readonly auth?: BetterAuthInstance;
   readonly userRepository?: UserRepository;
   readonly authService?: AuthServicePort;
@@ -144,6 +158,17 @@ export function createContainer(
     clock,
   );
 
+  const budgetRepository =
+    overrides.budgetRepository ?? new DrizzleBudgetRepository(db);
+  const createBudgetUseCase = new CreateBudgetUseCase(budgetRepository, clock);
+  const updateBudgetUseCase = new UpdateBudgetUseCase(budgetRepository, clock);
+  const deleteBudgetUseCase = new DeleteBudgetUseCase(budgetRepository);
+  const getBudgetsSummaryUseCase = new GetBudgetsSummaryUseCase(
+    budgetRepository,
+    transactionRepository,
+    clock,
+  );
+
   const auth = overrides.auth ?? createBetterAuth(db);
   const authRouteHandlers = toNextJsHandler(auth);
   const betterAuthAdapter = new BetterAuthAdapter(auth);
@@ -190,6 +215,11 @@ export function createContainer(
     deletePotUseCase,
     depositToPotUseCase,
     withdrawFromPotUseCase,
+    budgetRepository,
+    createBudgetUseCase,
+    updateBudgetUseCase,
+    deleteBudgetUseCase,
+    getBudgetsSummaryUseCase,
     auth,
     authRouteHandlers,
     userRepository,
