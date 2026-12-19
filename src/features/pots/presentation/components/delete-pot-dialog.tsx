@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/shared/presentation/components/ui/dialog";
+import { toast } from "@/shared/presentation/components/ui/sonner";
 import type { PotDto } from "@/features/pots/application";
 import { deletePotAction } from "../actions/pot.actions";
 
@@ -35,10 +36,17 @@ export function DeletePotDialog({
     startTransition(async () => {
       const result = await deletePotAction(pot.id);
       if (result.ok) {
+        toast.success(
+          pot.totalCents > 0
+            ? `Deleted "${pot.name}" and returned ${pot.formattedTotal} to your balance.`
+            : `Deleted "${pot.name}" pot.`,
+        );
         onOpenChange(false);
         return;
       }
-      setError(result.error ?? "Failed to delete pot.");
+      const message = result.error ?? "Failed to delete pot.";
+      setError(message);
+      toast.error(message);
     });
   };
 

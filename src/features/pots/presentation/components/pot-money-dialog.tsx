@@ -18,6 +18,7 @@ import {
   DialogTitle,
 } from "@/shared/presentation/components/ui/dialog";
 import { Input } from "@/shared/presentation/components/ui/input";
+import { toast } from "@/shared/presentation/components/ui/sonner";
 import { cn } from "@/shared/presentation/lib/utils";
 import { Pot } from "@/features/pots/domain";
 import type { PotDto } from "@/features/pots/application";
@@ -106,6 +107,14 @@ export function PotMoneyDialog({
         : await withdrawFromPotAction(pot.id, values);
 
       if (result.ok) {
+        const formattedAmount = parsePreviewMoney(values.amount).format(
+          currency,
+        );
+        toast.success(
+          isDeposit
+            ? `Added ${formattedAmount} to "${pot.name}".`
+            : `Withdrew ${formattedAmount} from "${pot.name}".`,
+        );
         reset({ amount: "" });
         onOpenChange(false);
         return;
@@ -117,6 +126,11 @@ export function PotMoneyDialog({
       if (result.error) {
         setFormError(result.error);
       }
+      toast.error(
+        result.fieldErrors?.amount ??
+          result.error ??
+          "Could not complete transfer.",
+      );
     });
   };
 

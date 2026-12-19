@@ -20,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/shared/presentation/components/ui/select";
+import { toast } from "@/shared/presentation/components/ui/sonner";
 import { POT_MAX_NAME_LENGTH } from "@/features/pots/domain";
 import type { PotDto } from "@/features/pots/application";
 import { createPotAction, updatePotAction } from "../actions/pot.actions";
@@ -90,6 +91,11 @@ export function PotFormDialog({
           : await createPotAction(values);
 
       if (result.ok) {
+        toast.success(
+          mode === "edit"
+            ? `Updated "${values.name.trim()}" pot.`
+            : `Created "${values.name.trim()}" pot.`,
+        );
         onOpenChange(false);
         return;
       }
@@ -104,6 +110,11 @@ export function PotFormDialog({
       if (result.error) {
         setFormError(result.error);
       }
+      toast.error(
+        result.error ??
+          Object.values(result.fieldErrors ?? {})[0] ??
+          "Could not save pot.",
+      );
     });
   };
 
