@@ -8,6 +8,16 @@ import { GetAccountBalanceUseCase } from "@/features/balance/application";
 import type { AccountBalanceRepository } from "@/features/balance/domain";
 import { DrizzleAccountBalanceRepository } from "@/features/balance/infrastructure";
 import {
+  CreatePotUseCase,
+  DeletePotUseCase,
+  DepositToPotUseCase,
+  ListPotsUseCase,
+  UpdatePotUseCase,
+  WithdrawFromPotUseCase,
+} from "@/features/pots/application";
+import type { PotRepository } from "@/features/pots/domain";
+import { DrizzlePotRepository } from "@/features/pots/infrastructure";
+import {
   LoginDemoUseCase,
   LoginUserUseCase,
   LogoutUserUseCase,
@@ -36,6 +46,13 @@ export interface AppContainer {
   readonly userSeeder: UserSeederPort;
   readonly accountBalanceRepository: AccountBalanceRepository;
   readonly getAccountBalanceUseCase: GetAccountBalanceUseCase;
+  readonly potRepository: PotRepository;
+  readonly listPotsUseCase: ListPotsUseCase;
+  readonly createPotUseCase: CreatePotUseCase;
+  readonly updatePotUseCase: UpdatePotUseCase;
+  readonly deletePotUseCase: DeletePotUseCase;
+  readonly depositToPotUseCase: DepositToPotUseCase;
+  readonly withdrawFromPotUseCase: WithdrawFromPotUseCase;
   readonly auth: BetterAuthInstance;
   readonly authRouteHandlers: AuthRouteHandlers;
   readonly userRepository: UserRepository;
@@ -55,6 +72,7 @@ export interface CreateContainerOverrides {
   readonly userSeeder?: UserSeederPort;
   readonly accountBalanceRepository?: AccountBalanceRepository;
   readonly getAccountBalanceUseCase?: GetAccountBalanceUseCase;
+  readonly potRepository?: PotRepository;
   readonly auth?: BetterAuthInstance;
   readonly userRepository?: UserRepository;
   readonly authService?: AuthServicePort;
@@ -82,6 +100,30 @@ export function createContainer(
   const getAccountBalanceUseCase =
     overrides.getAccountBalanceUseCase ??
     new GetAccountBalanceUseCase(accountBalanceRepository);
+
+  const potRepository =
+    overrides.potRepository ?? new DrizzlePotRepository(db);
+  const listPotsUseCase = new ListPotsUseCase(potRepository);
+  const createPotUseCase = new CreatePotUseCase(potRepository, clock);
+  const updatePotUseCase = new UpdatePotUseCase(potRepository, clock);
+  const deletePotUseCase = new DeletePotUseCase(
+    potRepository,
+    accountBalanceRepository,
+    unitOfWork,
+    clock,
+  );
+  const depositToPotUseCase = new DepositToPotUseCase(
+    potRepository,
+    accountBalanceRepository,
+    unitOfWork,
+    clock,
+  );
+  const withdrawFromPotUseCase = new WithdrawFromPotUseCase(
+    potRepository,
+    accountBalanceRepository,
+    unitOfWork,
+    clock,
+  );
 
   const auth = overrides.auth ?? createBetterAuth(db);
   const authRouteHandlers = toNextJsHandler(auth);
@@ -119,6 +161,13 @@ export function createContainer(
     userSeeder,
     accountBalanceRepository,
     getAccountBalanceUseCase,
+    potRepository,
+    listPotsUseCase,
+    createPotUseCase,
+    updatePotUseCase,
+    deletePotUseCase,
+    depositToPotUseCase,
+    withdrawFromPotUseCase,
     auth,
     authRouteHandlers,
     userRepository,
