@@ -1,0 +1,190 @@
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  max,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
+import { Pagination, type TransactionContext } from "@/shared/domain";
+import type { Database } from "@/infrastructure/db/client";
+import { transactions } from "@/infrastructure/db/schema";
+import { resolveDbClient } from "@/infrastructure/db/unit-of-work";
+import type {
+  Transaction,
+  TransactionListQuery,
+  TransactionPageResult,
+  TransactionRepository,
+  TransactionSort,
+} from "@/features/transactions/domain";
+import { TransactionMapper } from "./mappers/transaction.mapper";
+
+function escapeLikePattern(raw: string): string {
+  return raw.replace(/[\\%_]/g, (char) => `\\${char}`);
+}
+
+function buildOrderBy(sort: TransactionSort): SQL[] {
+  switch (sort.value) {
+    case "latest":
+      return [desc(transactions.date), asc(transactions.id)];
+    case "oldest":
+      return [asc(transactions.date), asc(transactions.id)];
+    case "atoz":
+      return [
+        asc(sql`lower(${transactions.name})`),
+        asc(transactions.name),
+        desc(transactions.date),
+        asc(transactions.id),
+      ];
+    case "ztoa":
+      return [
+        desc(sql`lower(${transactions.name})`),
+        desc(transactions.name),
+        desc(transactions.date),
+        asc(transactions.id),
+      ];
+    case "highest":
+      return [
+        desc(transactions.amountCents),
+        desc(transactions.date),
+        asc(transactions.id),
+      ];
+    case "lowest":
+      return [
+        asc(transactions.amountCents),
+        desc(transactions.date),
+        asc(transactions.id),
+      ];
+  }
+}
+
+export class DrizzleTransactionRepository implements TransactionRepository {
+  constructor(private readonly db: Database) {}
+
+  async findPaginated(
+    query: TransactionListQuery,
+    tx?: TransactionContext,
+  ): Promise<TransactionPageResult> {
+    const executor = resolveDbClient(this.db, tx);
+
+    const conditions: SQL[] = [eq(transactions.userId, query.userId)];
+
+    if (query.category) {
+      conditions.push(eq(transactions.category, query.category.value));
+    }
+
+    const trimmedSearch = query.search?.trim();
+    if (trimmedSearch && trimmedSearch.length > 0) {
+      const pattern = `%${escapeLikePattern(trimmedSearch)}%`;
+      const symbol = query.currency.symbol;
+
+      const formattedAmountExpr = sql`(
+        CASE
+          WHEN ${transactions.amountCents} < 0 THEN '-'
+          WHEN ${transactions.amountCents} > 0 THEN '+'
+          ELSE ''
+        END
+        || ${symbol}
+        || trim(to_char(abs(${transactions.amountCents}) / 100, '999,999,999,999,990'))
+        || '.'
+        || lpad((abs(${transactions.amountCents}) % 100)::text, 2, '0')
+      )`;
+
+      const ungroupedAmountExpr = sql`(
+        CASE
+          WHEN ${transactions.amountCents} < 0 THEN '-'
+          WHEN ${transactions.amountCents} > 0 THEN '+'
+          ELSE ''
+        END
+        || (abs(${transactions.amountCents}) / 100)::text
+        || '.'
+        || lpad((abs(${transactions.amountCents}) % 100)::text, 2, '0')
+      )`;
+
+      const searchCondition = or(
+        sql`${transactions.name} ILIKE ${pattern} ESCAPE '\\'`,
+        sql`${formattedAmountExpr} ILIKE ${pattern} ESCAPE '\\'`,
+        sql`${ungroupedAmountExpr} ILIKE ${pattern} ESCAPE '\\'`,
+      );
+
+      if (searchCondition) {
+        conditions.push(searchCondition);
+      }
+    }
+
+    const whereClause = and(...conditions);
+
+    const countRows = await executor
+      .select({ value: count() })
+      .from(transactions)
+      .where(whereClause);
+
+    const totalItems = Number(countRows[0]?.value ?? 0);
+    const pagination = Pagination.create({
+      page: query.page,
+      pageSize: query.pageSize,
+      totalItems,
+    });
+
+    if (totalItems === 0) {
+      return {
+        items: [],
+        totalItems: 0,
+        pagination,
+      };
+    }
+
+    const rows = await executor
+      .select()
+      .from(transactions)
+      .where(whereClause)
+      .orderBy(...buildOrderBy(query.sort))
+      .limit(pagination.pageSize)
+      .offset(pagination.offset);
+
+    return {
+      items: rows.map(TransactionMapper.toDomain),
+      totalItems,
+      pagination,
+    };
+  }
+
+  async findRecurringByUserId(
+    userId: string,
+    tx?: TransactionContext,
+  ): Promise<readonly Transaction[]> {
+    const executor = resolveDbClient(this.db, tx);
+
+    const rows = await executor
+      .select()
+      .from(transactions)
+      .where(
+        and(eq(transactions.userId, userId), eq(transactions.recurring, true)),
+      )
+      .orderBy(desc(transactions.date), asc(transactions.id));
+
+    return rows.map(TransactionMapper.toDomain);
+  }
+
+  async findLatestTransactionDate(
+    userId: string,
+    tx?: TransactionContext,
+  ): Promise<Date | null> {
+    const executor = resolveDbClient(this.db, tx);
+
+    const rows = await executor
+      .select({ latestDate: max(transactions.date) })
+      .from(transactions)
+      .where(eq(transactions.userId, userId));
+
+    const latest = rows[0]?.latestDate;
+    if (!latest) {
+      return null;
+    }
+
+    return latest instanceof Date ? new Date(latest.getTime()) : new Date(latest);
+  }
+}
