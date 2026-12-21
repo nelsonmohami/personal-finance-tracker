@@ -5,6 +5,8 @@ export interface RegisterUserInput {
   readonly email: string;
   readonly password: string;
   readonly currency?: string;
+  readonly includeSampleData?: boolean;
+  readonly startingBalanceDecimal?: string | number;
 }
 
 export interface LoginUserInput {

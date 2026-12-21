@@ -67,7 +67,59 @@ function buildOrderBy(sort: TransactionSort): SQL[] {
 }
 
 export class DrizzleTransactionRepository implements TransactionRepository {
-  constructor(private readonly db: Database) {}
+  constructor(private readonly db: Database) { }
+
+  async findById(
+    id: string,
+    userId: string,
+    tx?: TransactionContext,
+  ): Promise<Transaction | null> {
+    const executor = resolveDbClient(this.db, tx);
+
+    const rows = await executor
+      .select()
+      .from(transactions)
+      .where(and(eq(transactions.id, id), eq(transactions.userId, userId)))
+      .limit(1);
+
+    const row = rows[0];
+    return row ? TransactionMapper.toDomain(row) : null;
+  }
+
+  async save(
+    transaction: Transaction,
+    tx?: TransactionContext,
+  ): Promise<void> {
+    const executor = resolveDbClient(this.db, tx);
+    const persistence = TransactionMapper.toPersistence(transaction);
+
+    await executor
+      .insert(transactions)
+      .values(persistence)
+      .onConflictDoUpdate({
+        target: transactions.id,
+        set: {
+          avatar: persistence.avatar,
+          name: persistence.name,
+          category: persistence.category,
+          date: persistence.date,
+          amountCents: persistence.amountCents,
+          recurring: persistence.recurring,
+        },
+      });
+  }
+
+  async delete(
+    id: string,
+    userId: string,
+    tx?: TransactionContext,
+  ): Promise<void> {
+    const executor = resolveDbClient(this.db, tx);
+
+    await executor
+      .delete(transactions)
+      .where(and(eq(transactions.id, id), eq(transactions.userId, userId)));
+  }
 
   async findPaginated(
     query: TransactionListQuery,

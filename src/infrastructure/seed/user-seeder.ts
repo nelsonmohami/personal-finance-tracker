@@ -40,6 +40,95 @@ export class DrizzleUserSeeder implements UserSeederPort {
     await this.seedWithinTransaction(userId, tx);
   }
 
+  async initializeEmptyAccount(
+    userId: string,
+    initialBalanceCents = 0,
+    tx?: TransactionContext,
+  ): Promise<void> {
+    const safeBalanceCents = Math.max(0, Math.trunc(initialBalanceCents));
+    if (!tx) {
+      await this.unitOfWork.execute((innerTx) =>
+        this.initializeEmptyWithinTransaction(userId, safeBalanceCents, innerTx),
+      );
+      return;
+    }
+
+    await this.initializeEmptyWithinTransaction(userId, safeBalanceCents, tx);
+  }
+
+  async resetAccountData(
+    userId: string,
+    tx?: TransactionContext,
+  ): Promise<void> {
+    if (!tx) {
+      await this.unitOfWork.execute((innerTx) =>
+        this.resetWithinTransaction(userId, innerTx),
+      );
+      return;
+    }
+
+    await this.resetWithinTransaction(userId, tx);
+  }
+
+  private async initializeEmptyWithinTransaction(
+    userId: string,
+    initialBalanceCents: number,
+    tx: TransactionContext,
+  ): Promise<void> {
+    const executor = resolveDbClient(this.db, tx);
+
+    const existingBalance = await executor
+      .select({ id: accountBalances.id })
+      .from(accountBalances)
+      .where(eq(accountBalances.userId, userId))
+      .limit(1);
+
+    if (existingBalance.length > 0) {
+      return;
+    }
+
+    await executor.insert(accountBalances).values({
+      id: randomUUID(),
+      userId,
+      currentCents: initialBalanceCents,
+      incomeCents: 0,
+      expensesCents: 0,
+    });
+  }
+
+  private async resetWithinTransaction(
+    userId: string,
+    tx: TransactionContext,
+  ): Promise<void> {
+    const executor = resolveDbClient(this.db, tx);
+
+    await executor
+      .delete(transactions)
+      .where(eq(transactions.userId, userId));
+    await executor.delete(budgets).where(eq(budgets.userId, userId));
+    await executor.delete(pots).where(eq(pots.userId, userId));
+
+    await executor
+      .insert(accountBalances)
+      .values({
+        id: randomUUID(),
+        userId,
+        currentCents: 0,
+        incomeCents: 0,
+        expensesCents: 0,
+        updatedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: accountBalances.userId,
+        set: {
+          currentCents: 0,
+          incomeCents: 0,
+          expensesCents: 0,
+          updatedAt: new Date(),
+        },
+      });
+  }
+
   private async seedWithinTransaction(
     userId: string,
     tx: TransactionContext,

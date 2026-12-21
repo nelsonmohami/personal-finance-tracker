@@ -105,7 +105,16 @@ export async function signupAction(
 
   let succeeded = false;
   try {
-    await getContainer().registerUserUseCase.execute(parsed.data);
+    await getContainer().registerUserUseCase.execute({
+      name: parsed.data.name,
+      email: parsed.data.email,
+      password: parsed.data.password,
+      currency: parsed.data.currency,
+      includeSampleData: parsed.data.includeSampleData,
+      startingBalanceDecimal: parsed.data.includeSampleData
+        ? undefined
+        : parsed.data.startingBalance,
+    });
     revalidatePath("/", "layout");
     succeeded = true;
   } catch (error) {
