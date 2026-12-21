@@ -131,7 +131,12 @@ const eslintConfig = defineConfig([
 
             // Explicit cross-feature contracts (ports/domain only — never infrastructure)
             {
-              from: { element: { type: "feature-application", captured: { feature: "pots" } } },
+              from: {
+                element: {
+                  type: "feature-application",
+                  captured: { feature: ["pots", "transactions"] },
+                },
+              },
               allow: {
                 to: { element: { type: "feature-domain", captured: { feature: "balance" } } },
               },

@@ -126,4 +126,123 @@ describe("AccountBalance", () => {
     expect(balance.current.cents).toBe(17550);
     expect(balance.updatedAt.toISOString()).toBe(nextDate.toISOString());
   });
+
+  it("updates current, income, and expenses via update() and rejects negative values", () => {
+    const balance = buildBalance({
+      currentCents: 5000,
+      incomeCents: 10000,
+      expensesCents: 5000,
+    });
+    const nextDate = new Date("2024-08-22T08:00:00.000Z");
+
+    balance.update(
+      {
+        current: Money.fromCents(25000),
+        income: Money.fromCents(30000),
+        expenses: Money.fromCents(5000),
+      },
+      nextDate,
+    );
+
+    expect(balance.current.cents).toBe(25000);
+    expect(balance.income.cents).toBe(30000);
+    expect(balance.expenses.cents).toBe(5000);
+    expect(balance.updatedAt.toISOString()).toBe(nextDate.toISOString());
+
+    expect(() =>
+      balance.update({ current: Money.fromCents(-1) }, nextDate),
+    ).toThrow(ValidationError);
+    expect(() =>
+      balance.update(
+        { current: Money.fromCents(100), income: Money.fromCents(-1) },
+        nextDate,
+      ),
+    ).toThrow(ValidationError);
+  });
+
+  it("applies income and expense transactions and rejects overdraft expenses", () => {
+    const balance = buildBalance({
+      currentCents: 10000,
+      incomeCents: 10000,
+      expensesCents: 0,
+    });
+    const t1 = new Date("2024-08-22T09:00:00.000Z");
+    const t2 = new Date("2024-08-22T10:00:00.000Z");
+
+    balance.applyTransaction(Money.fromCents(5000), t1);
+    expect(balance.current.cents).toBe(15000);
+    expect(balance.income.cents).toBe(15000);
+    expect(balance.expenses.cents).toBe(0);
+
+    balance.applyTransaction(Money.fromCents(-4000), t2);
+    expect(balance.current.cents).toBe(11000);
+    expect(balance.income.cents).toBe(15000);
+    expect(balance.expenses.cents).toBe(4000);
+
+    expect(() => balance.applyTransaction(Money.fromCents(-11001), t2)).toThrow(
+      InsufficientFundsError,
+    );
+    expect(balance.current.cents).toBe(11000);
+    expect(balance.expenses.cents).toBe(4000);
+    expect(() => balance.applyTransaction(Money.zero(), t2)).toThrow(
+      ValidationError,
+    );
+  });
+
+  it("reverts deleted transactions and clamps at zero when needed", () => {
+    const balance = buildBalance({
+      currentCents: 2000,
+      incomeCents: 3000,
+      expensesCents: 1000,
+    });
+    const t1 = new Date("2024-08-23T09:00:00.000Z");
+
+    balance.revertTransaction(Money.fromCents(-2500), t1);
+    expect(balance.current.cents).toBe(4500);
+    expect(balance.expenses.cents).toBe(0);
+
+    balance.revertTransaction(Money.fromCents(6000), t1);
+    expect(balance.current.cents).toBe(0);
+    expect(balance.income.cents).toBe(0);
+  });
+
+  it("replaces transaction amounts atomically and throws InsufficientFundsError without partial mutation", () => {
+    const balance = buildBalance({
+      currentCents: 5000,
+      incomeCents: 8000,
+      expensesCents: 3000,
+    });
+    const t1 = new Date("2024-08-24T12:00:00.000Z");
+
+    // Edit expense from -3000 to -4500 (net -1500)
+    balance.replaceTransaction(
+      Money.fromCents(-3000),
+      Money.fromCents(-4500),
+      t1,
+    );
+    expect(balance.current.cents).toBe(3500);
+    expect(balance.expenses.cents).toBe(4500);
+
+    // Edit expense from -4500 to income +2000 (net +6500)
+    balance.replaceTransaction(
+      Money.fromCents(-4500),
+      Money.fromCents(2000),
+      t1,
+    );
+    expect(balance.current.cents).toBe(10000);
+    expect(balance.income.cents).toBe(10000);
+    expect(balance.expenses.cents).toBe(0);
+
+    // Attempt edit that would take current negative (-10001 from +2000 -> net -12001)
+    expect(() =>
+      balance.replaceTransaction(
+        Money.fromCents(2000),
+        Money.fromCents(-8001),
+        t1,
+      ),
+    ).toThrow(InsufficientFundsError);
+    expect(balance.current.cents).toBe(10000);
+    expect(balance.income.cents).toBe(10000);
+    expect(balance.expenses.cents).toBe(0);
+  });
 });

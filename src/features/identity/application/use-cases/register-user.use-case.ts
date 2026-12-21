@@ -1,6 +1,7 @@
 import {
   ConflictError,
   Currency,
+  Money,
   ValidationError,
 } from "@/shared/domain";
 import type { UnitOfWork, UserSeederPort } from "@/shared/application/ports";
@@ -59,6 +60,30 @@ export class RegisterUserUseCase {
       }
     }
 
+    const includeSampleData = input.includeSampleData === true;
+    let startingBalanceCents = 0;
+    if (
+      !includeSampleData &&
+      input.startingBalanceDecimal !== undefined &&
+      String(input.startingBalanceDecimal).trim() !== ""
+    ) {
+      try {
+        const parsedBalance = Money.fromDecimal(input.startingBalanceDecimal);
+        if (parsedBalance.isNegative()) {
+          fieldErrors.startingBalance = "Starting balance must be 0 or greater.";
+        } else {
+          startingBalanceCents = parsedBalance.cents;
+        }
+      } catch (error) {
+        if (error instanceof ValidationError) {
+          fieldErrors.startingBalance =
+            "Enter a valid non-negative amount with up to 2 decimal places.";
+        } else {
+          throw error;
+        }
+      }
+    }
+
     if (Object.keys(fieldErrors).length > 0 || !email) {
       throw new ValidationError("Please correct the highlighted fields.", fieldErrors);
     }
@@ -77,7 +102,15 @@ export class RegisterUserUseCase {
 
     try {
       await this.unitOfWork.execute(async (tx) => {
-        await this.userSeeder.seedStarterData(user.id, tx);
+        if (includeSampleData) {
+          await this.userSeeder.seedStarterData(user.id, tx);
+        } else {
+          await this.userSeeder.initializeEmptyAccount(
+            user.id,
+            startingBalanceCents,
+            tx,
+          );
+        }
       });
     } catch (seedError) {
       try {

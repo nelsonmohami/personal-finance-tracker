@@ -117,6 +117,43 @@ export class InMemoryTransactionRepository implements TransactionRepository {
     this.items.length = 0;
   }
 
+  async findById(
+    id: string,
+    userId: string,
+    _tx?: TransactionContext,
+  ): Promise<Transaction | null> {
+    void _tx;
+    const found = this.items.find((tx) => tx.id === id && tx.userId === userId);
+    return found ? cloneTransaction(found) : null;
+  }
+
+  async save(transaction: Transaction, _tx?: TransactionContext): Promise<void> {
+    void _tx;
+    const index = this.items.findIndex(
+      (tx) => tx.id === transaction.id && tx.userId === transaction.userId,
+    );
+    const cloned = cloneTransaction(transaction);
+    if (index >= 0) {
+      this.items[index] = cloned;
+    } else {
+      this.items.push(cloned);
+    }
+  }
+
+  async delete(
+    id: string,
+    userId: string,
+    _tx?: TransactionContext,
+  ): Promise<void> {
+    void _tx;
+    const index = this.items.findIndex(
+      (tx) => tx.id === id && tx.userId === userId,
+    );
+    if (index >= 0) {
+      this.items.splice(index, 1);
+    }
+  }
+
   async findPaginated(
     query: TransactionListQuery,
     _tx?: TransactionContext,

@@ -6,6 +6,7 @@ import {
 } from "@/shared/domain";
 import {
   TransactionSort,
+  type Transaction,
   type TransactionRepository,
 } from "@/features/transactions/domain";
 import {
@@ -26,6 +27,24 @@ const DATE_FORMATTER = new Intl.DateTimeFormat("en-GB", {
 
 function formatTransactionDate(date: Date): string {
   return DATE_FORMATTER.format(date);
+}
+
+export function toTransactionDto(
+  tx: Transaction,
+  currency: Currency,
+): TransactionDto {
+  return {
+    id: tx.id,
+    avatar: tx.avatar,
+    name: tx.name,
+    category: tx.category.value,
+    dateIso: tx.date.toISOString(),
+    formattedDate: formatTransactionDate(tx.date),
+    amountCents: tx.amount.cents,
+    formattedAmount: tx.amount.format(currency, { showSign: true }),
+    isCredit: tx.isCredit(),
+    recurring: tx.recurring,
+  };
 }
 
 export class ListTransactionsUseCase {

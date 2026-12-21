@@ -34,5 +34,9 @@ export {
 export { LoginUserUseCase } from "./use-cases/login-user.use-case";
 export { LogoutUserUseCase } from "./use-cases/logout-user.use-case";
 export { RegisterUserUseCase } from "./use-cases/register-user.use-case";
+export {
+  ResetAccountDataUseCase,
+  type ResetAccountDataInput,
+} from "./use-cases/reset-account-data.use-case";
 export { UpdateCurrencyPreferenceUseCase } from "./use-cases/update-currency-preference.use-case";
 export { UpdateProfileUseCase } from "./use-cases/update-profile.use-case";

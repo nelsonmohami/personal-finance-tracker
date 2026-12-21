@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { LogOut, ShieldAlert, Trash2 } from "lucide-react";
+import { LogOut, RotateCcw, ShieldAlert, Trash2 } from "lucide-react";
 import { PageHeader } from "@/shared/presentation/components/layout/page-header";
 import { useNavigationProgress } from "@/shared/presentation/components/layout/navigation-progress-bar";
 import type { UserProfileDto } from "@/features/identity/application";
@@ -9,6 +9,7 @@ import { logoutAction } from "../actions/auth.actions";
 import { CurrencyPreferenceCard } from "./currency-preference-card";
 import { DeleteAccountDialog } from "./delete-account-dialog";
 import { ProfileDetailsCard } from "./profile-details-card";
+import { ResetAccountDataDialog } from "./reset-account-data-dialog";
 import { SecurityCard } from "./security-card";
 
 export interface ProfileViewProps {
@@ -17,6 +18,7 @@ export interface ProfileViewProps {
 
 export function ProfileView({ profile }: ProfileViewProps) {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [resetDialogOpen, setResetDialogOpen] = useState(false);
   const [isSigningOut, startSignOut] = useTransition();
   const { start, done } = useNavigationProgress();
 
@@ -86,12 +88,22 @@ export function ProfileView({ profile }: ProfileViewProps) {
                     aria-hidden="true"
                   />
                   <span>
-                    Account deletion is disabled for the shared demo account.
+                    Data reset and account deletion are disabled for the shared
+                    demo account.
                   </span>
                 </div>
               ) : null}
 
-              <div className="flex justify-end">
+              <div className="flex flex-wrap justify-end gap-space-150">
+                <button
+                  type="button"
+                  disabled={profile.isDemoAccount}
+                  onClick={() => setResetDialogOpen(true)}
+                  className="inline-flex h-[48px] items-center justify-center gap-space-150 rounded-lg border border-red/40 bg-white px-space-250 text-preset-4-bold text-red transition-colors hover:bg-red/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <RotateCcw className="size-4" aria-hidden="true" />
+                  <span>Reset Financial Data</span>
+                </button>
                 <button
                   type="button"
                   disabled={profile.isDemoAccount}
@@ -105,6 +117,11 @@ export function ProfileView({ profile }: ProfileViewProps) {
             </section>
           </div>
         </div>
+
+        <ResetAccountDataDialog
+          open={resetDialogOpen}
+          onOpenChange={setResetDialogOpen}
+        />
 
         <DeleteAccountDialog
           open={deleteDialogOpen}
