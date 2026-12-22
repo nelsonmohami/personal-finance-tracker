@@ -13,11 +13,17 @@ import { DrizzleAccountBalanceRepository } from "@/features/balance/infrastructu
 import {
   CreateTransactionUseCase,
   DeleteTransactionUseCase,
+  ImportTransactionsUseCase,
   ListTransactionsUseCase,
+  ParsePdfStatementUseCase,
   UpdateTransactionUseCase,
+  type PdfTextExtractorPort,
 } from "@/features/transactions/application";
 import type { TransactionRepository } from "@/features/transactions/domain";
-import { DrizzleTransactionRepository } from "@/features/transactions/infrastructure";
+import {
+  DrizzleTransactionRepository,
+  UnpdfTextExtractor,
+} from "@/features/transactions/infrastructure";
 import { ListRecurringBillsUseCase } from "@/features/recurring-bills/application";
 import {
   CreatePotUseCase,
@@ -78,6 +84,9 @@ export interface AppContainer {
   readonly createTransactionUseCase: CreateTransactionUseCase;
   readonly updateTransactionUseCase: UpdateTransactionUseCase;
   readonly deleteTransactionUseCase: DeleteTransactionUseCase;
+  readonly pdfTextExtractor: PdfTextExtractorPort;
+  readonly parsePdfStatementUseCase: ParsePdfStatementUseCase;
+  readonly importTransactionsUseCase: ImportTransactionsUseCase;
   readonly listRecurringBillsUseCase: ListRecurringBillsUseCase;
   readonly potRepository: PotRepository;
   readonly listPotsUseCase: ListPotsUseCase;
@@ -171,6 +180,17 @@ export function createContainer(
     clock,
   );
   const deleteTransactionUseCase = new DeleteTransactionUseCase(
+    transactionRepository,
+    accountBalanceRepository,
+    unitOfWork,
+    clock,
+  );
+  const pdfTextExtractor = new UnpdfTextExtractor();
+  const parsePdfStatementUseCase = new ParsePdfStatementUseCase(
+    pdfTextExtractor,
+    clock,
+  );
+  const importTransactionsUseCase = new ImportTransactionsUseCase(
     transactionRepository,
     accountBalanceRepository,
     unitOfWork,
@@ -289,6 +309,9 @@ export function createContainer(
     createTransactionUseCase,
     updateTransactionUseCase,
     deleteTransactionUseCase,
+    pdfTextExtractor,
+    parsePdfStatementUseCase,
+    importTransactionsUseCase,
     listRecurringBillsUseCase,
     potRepository,
     listPotsUseCase,

@@ -1,9 +1,19 @@
 import { Money, TransactionCategory } from "@/shared/domain";
 import type { transactions } from "@/infrastructure/db/schema";
-import { Transaction } from "@/features/transactions/domain";
+import {
+  Transaction,
+  TRANSACTION_SOURCES,
+  type TransactionSource,
+} from "@/features/transactions/domain";
 
 export type TransactionRow = typeof transactions.$inferSelect;
 export type NewTransactionRow = typeof transactions.$inferInsert;
+
+function parseSource(raw: string): TransactionSource {
+  return (TRANSACTION_SOURCES as readonly string[]).includes(raw)
+    ? (raw as TransactionSource)
+    : "manual";
+}
 
 export const TransactionMapper = Object.freeze({
   toDomain(row: TransactionRow): Transaction {
@@ -16,6 +26,8 @@ export const TransactionMapper = Object.freeze({
       date: row.date,
       amount: Money.fromCents(row.amountCents),
       recurring: row.recurring,
+      source: parseSource(row.source),
+      externalId: row.externalId,
       createdAt: row.createdAt,
     });
   },
@@ -30,6 +42,8 @@ export const TransactionMapper = Object.freeze({
       date: transaction.date,
       amountCents: transaction.amount.cents,
       recurring: transaction.recurring,
+      source: transaction.source,
+      externalId: transaction.externalId,
       createdAt: transaction.createdAt,
     };
   },
