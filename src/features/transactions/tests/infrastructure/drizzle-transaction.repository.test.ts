@@ -43,6 +43,8 @@ describe("TransactionMapper", () => {
       date,
       amountCents: 7550,
       recurring: false,
+      source: "manual",
+      externalId: null,
       createdAt,
     });
 
@@ -55,6 +57,8 @@ describe("TransactionMapper", () => {
       date: persistence.date,
       amountCents: persistence.amountCents,
       recurring: persistence.recurring ?? false,
+      source: persistence.source ?? "manual",
+      externalId: persistence.externalId ?? null,
       createdAt: persistence.createdAt ?? createdAt,
     });
 
