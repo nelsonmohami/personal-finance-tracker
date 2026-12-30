@@ -62,16 +62,16 @@ Each cohesive domain capability is modeled as a bounded context under `src/featu
 
 | Context | Location | Role | Key Aggregates, Entities & Services |
 | :--- | :--- | :--- | :--- |
-| **`shared`** | `src/shared/` | Shared Kernel & shared UI primitives | `Money` VO (integer cents), `ThemeColor` VO, `TransactionCategory` VO, `Pagination` VO, `ReferenceDatePolicy`, `DomainError` hierarchy, `UnitOfWork` / `Clock` / `UserSeederPort` ports, shared UI (`ui/`, `layout/`, `lib/utils.ts`) |
-| **`identity`** | `src/features/identity/` | Authentication & new-user onboarding | `User` entity, `Email` VO, `RegisterUserUseCase` (triggers initial account seeding), `LoginUserUseCase`, `LoginDemoUseCase` |
-| **`balance`** | `src/features/balance/` | Account cash balance & income/expense totals | `AccountBalance` aggregate (`debit`, `credit` enforcing non-negative balance), `AccountBalanceRepository` port |
-| **`transactions`** | `src/features/transactions/` | Ledger history, search, filtering & pagination | `Transaction` entity, `TransactionSort` VO, `ListTransactionsUseCase` |
+| **`shared`** | `src/shared/` | Shared Kernel & shared UI primitives | `Money` VO (integer cents), `Currency` VO (`ZAR`, `USD`, `EUR`, `GBP`), `ThemeColor` VO, `TransactionCategory` VO, `Pagination` VO, `ReferenceDatePolicy`, `DomainError` hierarchy, `UnitOfWork` / `Clock` / `UserSeederPort` ports, shared UI (`ui/`, `layout/`, `lib/utils.ts`) |
+| **`identity`** | `src/features/identity/` | Authentication, onboarding & profile settings | `User` entity (`rename`, `changeImage`, `changeCurrency`), `Email` VO, `RegisterUserUseCase` (clean-slate or opt-in starter seeding), `LoginUserUseCase`, `LoginDemoUseCase`, `LogoutUserUseCase`, `GetUserProfileUseCase`, `UpdateProfileUseCase`, `UpdateCurrencyPreferenceUseCase`, `ChangePasswordUseCase`, `ResetAccountDataUseCase`, `DeleteAccountUseCase` |
+| **`balance`** | `src/features/balance/` | Account cash balance, reconciliation & totals | `AccountBalance` aggregate (`debit`, `credit`, `update`, `applyTransaction`, `revertTransaction`, `replaceTransaction` enforcing non-negative balances), `AccountBalanceRepository` port, `GetAccountBalanceUseCase`, `UpdateAccountBalanceUseCase` |
+| **`transactions`** | `src/features/transactions/` | Ledger history, manual CRUD & statement import | `Transaction` entity (`source`, `externalId`), `TransactionSort` VO, statement import services (`csv-parser`, `csv-column-detector`, `pdf-statement-parser`, `transaction-categorizer`, `import-fingerprint`), `PdfTextExtractorPort` (`UnpdfTextExtractor`), `ListTransactionsUseCase`, `Create/Update/DeleteTransactionUseCase`, `ParsePdfStatementUseCase`, `ImportTransactionsUseCase` |
 | **`budgets`** | `src/features/budgets/` | Monthly spending caps per category | `Budget` aggregate, `BudgetSpendingService` (spending & remaining math), `Create/Update/DeleteBudgetUseCase`, `GetBudgetsSummaryUseCase` |
 | **`pots`** | `src/features/pots/` | Savings goals & balance transfers | `Pot` aggregate (`deposit`, `withdraw`, `previewProgress`), `Create/Update/DeletePotUseCase`, `DepositToPotUseCase`, `WithdrawFromPotUseCase` |
 | **`recurring-bills`** | `src/features/recurring-bills/` | Monthly bill deduplication & due status | `RecurringBill` read model, `BillStatus` VO, `RecurringBillStatusPolicy` (Paid / Upcoming / Due Soon), `ListRecurringBillsUseCase` |
 | **`overview`** | `src/features/overview/` | Dashboard read-model composition | `GetDashboardOverviewUseCase` (composes read ports in parallel for `/`) |
 
-> **Design Note:** `recurring-bills` and `overview` intentionally omit an `infrastructure/` folder because neither owns a dedicated database table. `recurring-bills` reads through `TransactionRepository` from `transactions`, and `overview` composes read ports across `balance`, `pots`, `budgets`, `transactions`, and `recurring-bills`.
+> **Design Note:** `recurring-bills` and `overview` intentionally omit an `infrastructure/` folder because neither owns a dedicated database table. `recurring-bills` reads through `TransactionRepository` from `transactions`, and `overview` composes read ports across `balance`, `pots`, `budgets`, `transactions`, and `recurring-bills`. Cross-context boundary rules are enforced by `eslint-plugin-boundaries` (`eslint.config.mjs`), explicitly permitting `pots` and `transactions` application use cases to import `balance` domain ports (`AccountBalanceRepository`) for atomic balance synchronization inside `UnitOfWork`.
 
 ---
 
@@ -97,13 +97,14 @@ Each cohesive domain capability is modeled as a bounded context under `src/featu
                        └── /signup              ├── /transactions
                                                 ├── /budgets
                                                 ├── /pots
-                                                └── /recurring-bills
+                                                ├── /recurring-bills
+                                                └── /profile
 ```
 
-- **Auth API Route**: Authentication handlers are exposed under `/api/auth/[...all]`.
+- **Auth API Route & Proxy**: Authentication handlers are exposed under `/api/auth/[...all]`, with route protection enforced via `src/proxy.ts` and Server Component session guards.
 - **Responsive Shell (`src/app/(dashboard)/layout.tsx`)**:
-  - **Desktop (`lg` and up)**: Sticky collapsible `Sidebar` (`300px` expanded, `88px` minimized) with brand logo, active-route indicator, and collapse toggle.
-  - **Tablet & Mobile (`< lg`)**: Fixed `BottomNav` (5 equal-width navigation items; icon + label on tablet `md`, icon-only with screen-reader labels on mobile).
+  - **Desktop (`lg` and up)**: Sticky collapsible `Sidebar` (`300px` expanded, `88px` minimized) with brand logo, active-route indicator, collapse toggle, and footer **Profile** (`/profile`) + Logout actions.
+  - **Tablet & Mobile (`< lg`)**: Fixed `BottomNav` (6 equal-width navigation items covering the 5 primary routes plus **Profile** `/profile`; icon + label on tablet `md`, icon-only with screen-reader labels on mobile).
 - **URL-Driven Query State**: Search, sort, category filter, and pagination state on `/transactions` and `/recurring-bills` live in URL `searchParams` for SSR-friendly, bookmarkable, and cross-page deep-linkable views (e.g., `/transactions?category=Dining%20Out`).
 
 ---
@@ -113,14 +114,14 @@ Each cohesive domain capability is modeled as a bounded context under `src/featu
 | Layer | Technology | Rationale |
 | :--- | :--- | :--- |
 | **Framework** | Next.js 16 (App Router) + React 19 + TypeScript 5 | Thin delivery layer: Server Components for reads, Server Actions as controllers delegating to Application Use Cases. |
-| **Styling & UI** | Tailwind CSS v4 + shadcn/ui (`radix-nova`) + Radix UI + Lucide | Accessible, keyboard-navigable `Dialog`, `Select`, `DropdownMenu`, `Form`, and `Button` primitives backed by Figma design tokens. |
+| **Styling & UI** | Tailwind CSS v4 + shadcn/ui (`radix-nova`) + Radix UI + Lucide + Sonner | Accessible, keyboard-navigable `Dialog`, `Select`, `DropdownMenu`, `Form`, `Button`, and toast primitives backed by Figma design tokens. |
 | **Typography & Tokens** | `Public Sans` (`400`, `700`) + CSS custom properties (`src/app/globals.css`) | Custom Figma text presets (`text-preset-1` through `text-preset-5-bold`), 15+ named theme/palette colors, and spacing scale (`space-50` through `space-500`). |
 | **Charts** | Recharts (via shadcn/ui Charts) | Responsive donut chart for Budgets with a custom inner translucent ring. |
-| **Database & ORM** | PostgreSQL (Neon / Supabase / local Docker) + Drizzle ORM | Isolated strictly in Infrastructure behind Repository interfaces and a `UnitOfWork` port for atomic cross-aggregate writes. |
-| **Authentication** | Better Auth (or Auth.js v5) | Wrapped behind `AuthService` / `SessionService` ports in `identity` so use cases stay decoupled from the auth library. |
+| **Database & ORM** | PostgreSQL (local Docker Compose / Neon / Supabase) + Drizzle ORM | Isolated strictly in Infrastructure behind Repository interfaces and a `UnitOfWork` port for atomic cross-aggregate writes. |
+| **Authentication** | Better Auth | Wrapped behind `AuthServicePort` / `SessionServicePort` in `identity` so use cases stay decoupled from the auth library. |
+| **Statement Import** | Pure-domain CSV/PDF parsers + `unpdf` | Client-side RFC-4180 CSV parsing and serverless-safe server-side PDF text extraction (supporting in-memory passwords for encrypted bank PDFs) behind `PdfTextExtractorPort`. |
 | **Validation & Forms** | React Hook Form + Zod | Zod validates incoming boundary payloads in Presentation; Domain Value Objects & Entities enforce invariants internally. |
-| **URL State** | Next.js `searchParams` (optionally `nuqs`) | Bookmarkable, SSR-friendly pagination, search, sort, and category filter state. |
-| **Testing** | Vitest + Playwright | Fast domain & use-case unit tests (using in-memory fakes) colocated per feature, plus repository integration and E2E tests. |
+| **Architecture & Testing** | `eslint-plugin-boundaries` + Vitest | Static enforcement of Clean Architecture / DDD layer boundaries, plus colocated domain, application (in-memory fakes), and PostgreSQL repository integration tests. |
 
 ---
 
@@ -147,88 +148,100 @@ src/
 │   ├── layout.tsx                            # Root layout + Public Sans + Toaster
 │   └── globals.css                           # Tailwind v4 + Figma design tokens
 │
+├── proxy.ts                                  # Route protection & auth redirect proxy
 ├── infrastructure/                           # Shared cross-cutting infrastructure & DI
 │   ├── db/
-│   │   ├── client.ts                         # ORM client singleton
+│   │   ├── client.ts                         # Drizzle ORM / pg pool singleton
+│   │   ├── schema/                           # auth.ts, finance.ts, index.ts
+│   │   ├── system-clock.ts                   # Clock port implementation
 │   │   └── unit-of-work.ts                   # Concrete UnitOfWork wrapping DB transaction
 │   ├── seed/
-│   │   └── user-seeder.ts                    # Implements UserSeederPort
+│   │   ├── starter-dataset.ts                # Deterministic starter dataset (June–Aug 2024)
+│   │   └── user-seeder.ts                    # Implements UserSeederPort (seed, empty init, reset)
 │   └── container.ts                          # Composition Root (wires repos -> use cases)
 │
 ├── shared/                                   # Shared Kernel & Shared Presentation
 │   ├── domain/
-│   │   ├── errors/                           # DomainError, ValidationError, NotFoundError, ConflictError
-│   │   ├── value-objects/                    # Money, ThemeColor, TransactionCategory, Pagination
+│   │   ├── errors/                           # DomainError, ValidationError, NotFoundError, ConflictError, UnauthorizedError
+│   │   ├── value-objects/                    # Money, Currency, ThemeColor, TransactionCategory, Pagination
 │   │   └── services/                         # ReferenceDatePolicy
 │   ├── application/
 │   │   └── ports/                            # UnitOfWork, Clock, UserSeederPort
 │   ├── presentation/
 │   │   ├── components/
 │   │   │   ├── ui/                           # shadcn/ui primitives
-│   │   │   └── layout/                       # Sidebar, BottomNav, NavIcon, PageHeader
+│   │   │   └── layout/                       # Sidebar, BottomNav, NavIcon, PageHeader, NavigationProgressBar
 │   │   └── lib/utils.ts                      # cn() class-merging helper
 │   └── tests/
-│       ├── domain/                           # Money, ThemeColor, ReferenceDatePolicy unit tests
-│       └── fakes/                            # InMemoryUnitOfWork, FixedClock
+│       ├── domain/                           # Money, Currency, ThemeColor, ReferenceDatePolicy unit tests
+│       └── fakes/                            # InMemoryUnitOfWork, FixedClock, FakeUserSeeder
 │
 └── features/                                 # DDD Bounded Contexts
-    ├── identity/                             # Auth & Onboarding Domain
+    ├── identity/                             # Auth, Onboarding & Profile Settings Domain
     │   ├── domain/
     │   │   ├── entities/user.ts
     │   │   ├── value-objects/email.ts
     │   │   └── repositories/user.repository.ts
     │   ├── application/
     │   │   ├── ports/                        # AuthServicePort, SessionServicePort
-    │   │   └── use-cases/                    # Register, Login, LoginDemo, Logout, UpdateCurrency, UpdateProfile, ChangePassword, DeleteAccount
+    │   │   └── use-cases/                    # Register, Login, LoginDemo, Logout, GetUserProfile, UpdateProfile, UpdateCurrencyPreference, ChangePassword, ResetAccountData, DeleteAccount
     │   ├── infrastructure/
-    │   │   ├── auth-adapter.ts               # Auth library integration
+    │   │   ├── auth-adapter.ts               # Better Auth adapter
+    │   │   ├── better-auth.config.ts         # Better Auth Drizzle configuration
+    │   │   ├── mappers/user.mapper.ts
     │   │   └── drizzle-user.repository.ts
     │   ├── presentation/
     │   │   ├── actions/                      # auth.actions.ts, profile.actions.ts
     │   │   ├── schemas/                      # auth.schema.ts, profile.schema.ts
-    │   │   └── components/                   # LoginForm, SignupForm, ProfileView, ProfileDetailsCard, CurrencyCard, SecurityCard, DeleteAccountDialog
+    │   │   └── components/                   # LoginForm, SignupForm, ProfileView, ProfileDetailsCard, CurrencyCard, SecurityCard, ResetDataDialog, DeleteAccountDialog
     │   └── tests/
     │       ├── domain/                       # User & Email invariant tests
-    │       ├── application/                  # RegisterUser (verifies seeding) & Login tests
+    │       ├── application/                  # Auth, onboarding, profile, reset & delete use-case tests
     │       ├── infrastructure/               # UserRepository integration tests
-    │       └── fakes/                        # InMemoryUserRepository, FakePasswordHasher
+    │       └── fakes/                        # InMemoryUserRepository, FakeAuthService
     │
     ├── balance/                              # Account Balance Domain
     │   ├── domain/
-    │   │   ├── entities/account-balance.ts   # debit(), credit() invariants
+    │   │   ├── entities/account-balance.ts   # debit(), credit(), update(), apply/revert/replaceTransaction()
     │   │   ├── errors/insufficient-funds.error.ts
     │   │   └── repositories/account-balance.repository.ts
     │   ├── application/
-    │   │   └── use-cases/get-account-balance.use-case.ts
+    │   │   └── use-cases/                    # GetAccountBalance, UpdateAccountBalance
     │   ├── infrastructure/
     │   │   ├── mappers/account-balance.mapper.ts
     │   │   └── drizzle-account-balance.repository.ts
     │   ├── presentation/
-    │   │   └── components/balance-summary-cards.tsx
+    │   │   ├── actions/balance.actions.ts
+    │   │   ├── schemas/balance.schema.ts
+    │   │   └── components/                   # BalanceSummaryCards, EditBalanceDialog
     │   └── tests/
-    │       ├── domain/                       # AccountBalance debit/credit unit tests
-    │       ├── application/                  # GetAccountBalance use-case tests
+    │       ├── domain/                       # AccountBalance debit/credit/reconciliation/transaction-sync tests
+    │       ├── application/                  # GetAccountBalance & UpdateAccountBalance use-case tests
     │       ├── infrastructure/               # Balance mapper & repo tests
     │       └── fakes/                        # InMemoryAccountBalanceRepository
     │
-    ├── transactions/                         # Transactions Domain
+    ├── transactions/                         # Transactions & Statement Import Domain
     │   ├── domain/
-    │   │   ├── entities/transaction.ts
+    │   │   ├── entities/transaction.ts       # source, externalId provenance fields
     │   │   ├── value-objects/transaction-sort.ts
+    │   │   ├── services/                     # csv-parser, csv-column-detector, pdf-statement-parser, transaction-categorizer, import-fingerprint
     │   │   └── repositories/transaction.repository.ts
     │   ├── application/
-    │   │   ├── dtos/transaction-list.dto.ts
-    │   │   └── use-cases/list-transactions.use-case.ts
+    │   │   ├── dtos/                         # transaction-list, transaction-mutation, statement-import
+    │   │   ├── ports/pdf-text-extractor.port.ts
+    │   │   └── use-cases/                    # ListTransactions, Create/Update/DeleteTransaction, ParsePdfStatement, ImportTransactions
     │   ├── infrastructure/
     │   │   ├── mappers/transaction.mapper.ts
+    │   │   ├── unpdf-text-extractor.ts       # PdfTextExtractorPort implementation via unpdf
     │   │   └── drizzle-transaction.repository.ts
     │   ├── presentation/
-    │   │   ├── schemas/transaction-query.schema.ts
-    │   │   └── components/                   # FilterBar, TransactionsTable, Pagination
+    │   │   ├── actions/transaction.actions.ts
+    │   │   ├── schemas/                      # transaction-query, transaction, import-statement
+    │   │   └── components/                   # FilterBar, TransactionsTable, Pagination, TransactionFormDialog, DeleteTransactionDialog, AddTransactionButton, ImportStatementButton, ImportStatementDialog
     │   └── tests/
-    │       ├── domain/                       # Transaction & sort/filter rule tests
-    │       ├── application/                  # ListTransactions pagination/search/filter tests
-    │       ├── infrastructure/               # TransactionRepository query tests
+    │       ├── domain/                       # Transaction, sort, CSV/PDF parser, categorizer & fingerprint tests
+    │       ├── application/                  # List, CRUD mutations & batch import use-case tests
+    │       ├── infrastructure/               # TransactionRepository query & externalId dedup tests
     │       └── fakes/                        # InMemoryTransactionRepository + builders
     │
     ├── budgets/                              # Budgets Domain
@@ -295,18 +308,19 @@ src/
             └── application/                  # Parallel aggregation & top-N slicing tests
 ```
 
-> **Current Implementation Status:** The design system tokens (`src/app/globals.css`), `shadcn/ui` base setup, responsive dashboard shell (`Sidebar`, `BottomNav`, `PageHeader`), and route pages (`/`, `/transactions`, `/budgets`, `/pots`, `/recurring-bills`) are scaffolded. Bounded context domain, application, and infrastructure modules will be implemented incrementally following [SPEC.md](./SPEC.md).
+> **Current Implementation Status:** All bounded contexts (`shared`, `identity`, `balance`, `transactions`, `budgets`, `pots`, `recurring-bills`, `overview`), PostgreSQL persistence & Drizzle migrations, User Profile & Settings (`/profile`), Manual Balance Reconciliation & Transaction CRUD, and PDF/CSV Bank Statement Import are implemented and covered by colocated Vitest unit and PostgreSQL integration tests.
 
 ---
 
 ## 6. Core Domain Rules & DDD Invariants
 
-1. **Monetary Precision (`src/shared/domain/value-objects/money.ts`)**
-   - `Money` stores all monetary values as **integer cents** with immutable operations (`add`, `subtract`, `percentageOf`, `format({ showSign })`) to eliminate floating-point drift.
+1. **Monetary Precision & Currency (`src/shared/domain/value-objects/{money,currency}.ts`)**
+   - `Money` stores all monetary values as **integer cents** with immutable operations (`add`, `subtract`, `percentageOf`, `format({ showSign, currency })`) to eliminate floating-point drift.
+   - `Currency` supports `ZAR` (default, symbol `R`), `USD` (`$`), `EUR` (`€`), and `GBP` (`£`); switching display currency updates formatting and input prefixes only, with no FX conversion.
 
 2. **Reference Date Policy (`src/shared/domain/services/reference-date.ts`)**
    - Initial seeded transactions end on **August 19, 2024** (`2024-08-19`).
-   - Evaluating monthly spending or bill status against `new Date()` would show `$0` spent and misclassify recurring bills.
+   - Evaluating monthly spending or bill status against `new Date()` would show `R0.00` spent and misclassify recurring bills for seeded accounts.
    - `ReferenceDatePolicy.resolve(latestTransactionDate, now)` derives the active timeline date from the user's latest transaction, falling back to `now` when no transactions exist.
 
 3. **Recurring Bills Policy (`src/features/recurring-bills/domain/services/recurring-bill-policy.ts`)**
@@ -323,13 +337,22 @@ src/
    - **`Pot` Aggregate Invariants**: `name` required & `<= 30` chars, `target > 0`, `total >= 0`.
    - **Live Progress Preview**: Add/Withdraw dialogs compute a two-tone progress preview (existing saved + green addition or red withdrawal segment) via pure `Pot.previewProgress()` domain helpers.
 
-5. **Budget Invariants & Spending Calculation (`src/features/budgets/domain/`)**
+5. **Manual Balance Reconciliation & Atomic Transaction Synchronization (`src/features/balance/` + `src/features/transactions/`)**
+   - **`UpdateAccountBalanceUseCase`**: Updates `current`, `income`, and `expenses` (all non-negative integer cents) via `AccountBalance.update()`.
+   - **`Create/Update/DeleteTransactionUseCase`**: Execute inside `UnitOfWork`, calling `accountBalance.applyTransaction()`, `replaceTransaction()`, or `revertTransaction()` alongside transaction persistence so cash balance, income, and expenses stay atomically synchronized without permitting negative `current`.
+
+6. **Bank Statement Import & Deduplication (`src/features/transactions/`)**
+   - **Pure-Domain Parsers & Auto-Categorizer**: RFC-4180 CSV parser + header auto-detector, SA/international digital PDF line parser (fed by `PdfTextExtractorPort` / `UnpdfTextExtractor` supporting optional in-memory passwords), and deterministic merchant keyword categorizer across the 10 canonical categories.
+   - **Idempotent Fingerprinting**: Computes format-agnostic `externalId` (`stmt:<SHA-256>` of date, normalized description, `amountCents`, and same-day occurrence index) backed by a PostgreSQL partial unique index on `(user_id, external_id) WHERE external_id IS NOT NULL`.
+   - **`ImportTransactionsUseCase`**: Skips existing fingerprints, persists new rows with `source = 'csv_import' | 'pdf_import'` inside `UnitOfWork`, and applies the chosen balance reconciliation mode (`none`, `apply_delta`, or `set_statement_balance`).
+
+7. **Budget Invariants & Spending Calculation (`src/features/budgets/domain/`)**
    - **`Budget` Aggregate**: `maximum > 0`, valid `TransactionCategory`, valid `ThemeColor`.
    - **`CreateBudgetUseCase`**: Checks `BudgetRepository.existsByCategory(userId, category)` and throws `DuplicateBudgetCategoryError` if a budget for that category already exists.
    - **`BudgetSpendingService`**: Sums the absolute value of negative transactions (`amountCents < 0`) in `budget.category` within `referenceDate`'s month, computes `remaining = max(0, maximum - spent)`, and selects the latest 3 category transactions across all months.
    - **UI Indicators**: Category and theme selects label already-assigned options as `"Already used"`.
 
-6. **Transactions Query Rules (`src/features/transactions/domain/`)**
+8. **Transactions Query Rules (`src/features/transactions/domain/`)**
    - Fixed **10 items per page** (`PAGE_SIZE = 10`).
    - Supported sorts: `Latest`, `Oldest`, `A to Z`, `Z to A`, `Highest`, `Lowest`.
    - Changing search, category, or sort resets `page` to `1`.

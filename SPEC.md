@@ -12,10 +12,10 @@
 Personal Finance Tracker is a full-stack personal finance web application that helps individuals monitor cash flow, stay within monthly category budgets, build dedicated savings pots, and track monthly recurring bills from a single responsive workspace.
 
 ### 1.2 In-Scope Capabilities
-1. **Authentication, Onboarding, Profile & Preferences (`identity`)** — Account registration, login, demo-account exploration, route protection, per-user data isolation, user profile management (display name, avatar), configurable display currency (defaulting to `ZAR`), password security, account deletion, and automatic starter dataset seeding.
-2. **Account Balance (`balance`)** — Tracking current available balance, total income, and total expenses, kept atomically consistent with savings pot transfers.
-3. **Overview Dashboard (`overview`)** — Unified at-a-glance summary of balances, savings pots, category budgets, recent transactions, and recurring bills with deep links to detail pages.
-4. **Transactions Ledger (`transactions`)** — Searchable, category-filterable, sortable, paginated transaction history synced with URL query parameters.
+1. **Authentication, Onboarding, Profile & Preferences (`identity`)** — Account registration (defaulting to a clean financial slate with optional starting balance and opt-in starter dataset seeding), login, pre-seeded demo-account exploration, route protection, per-user data isolation, user profile management (display name, avatar), configurable display currency (defaulting to `ZAR`), password security, financial data reset, and permanent account deletion.
+2. **Account Balance (`balance`)** — Tracking and manually reconciling current available balance, total income, and total expenses, kept atomically consistent with manual/imported transactions and savings pot transfers.
+3. **Overview Dashboard (`overview`)** — Unified at-a-glance summary of balances (with quick balance editing and `+ Add Transaction`), savings pots, category budgets, recent transactions, and recurring bills with deep links to detail pages.
+4. **Transactions Ledger & Statement Import (`transactions`)** — Searchable, category-filterable, sortable, paginated transaction history synced with URL query parameters, full manual transaction CRUD (create/edit/delete with atomic balance sync), and guided PDF/CSV bank statement import (including password-protected PDFs, CSV column mapping, keyword auto-categorization, duplicate-safe fingerprinting, and balance reconciliation).
 5. **Category Budgets (`budgets`)** — Monthly spending limits per category with donut chart breakdown, real-time spending/remaining calculations, and latest category transactions.
 6. **Savings Pots (`pots`)** — Goal-based savings buckets with atomic balance transfers (add/withdraw), live progress previews, and automatic refund on deletion.
 7. **Recurring Bills (`recurring-bills`)** — Deduplicated monthly bill ledger with Paid, Upcoming, and Due Soon tracking, search, and sorting.
@@ -23,9 +23,10 @@ Personal Finance Tracker is a full-stack personal finance web application that h
 
 ### 1.3 Out-of-Scope Boundaries (v1)
 - Automatic FX conversion or mixed-currency transactions within a single ledger (each user sets one account currency — defaulting to `ZAR` — and changing currency updates display formatting and input prefixes without converting stored minor-unit values).
-- Direct bank/Open Banking API syncing (transactions are persisted in PostgreSQL and seeded on account creation).
+- Direct bank/Open Banking API syncing (deferred to v2; v1 supports manual entry plus digitally generated `.pdf` and `.csv` bank statement imports, and the `transactions` schema prepares `source = 'bank_sync'` and `external_id` for future bank sync).
+- OCR for scanned/image-only PDF statements, OFX/QIF statement formats, and saved per-bank custom column mapping templates.
 - Shared/household multi-user ledgers (each account owns an isolated personal ledger).
-- Manual transaction creation/editing UI (unless added in a future OpenSpec change).
+- Overdraft / negative cash balances (`account_balances.current_cents >= 0` remains enforced).
 
 ---
 
@@ -105,17 +106,23 @@ Budgets and Pots select from the design system's 15 named theme colors defined i
 
 ### 3.1 Authentication, Onboarding & Preferences (`identity`)
 
-#### Requirement: Account Registration with Automatic Seeding
-The system SHALL allow new users to register at `/signup` with name, email, and password (and an optional preferred currency, defaulting to `ZAR`), and SHALL automatically provision their account with starter financial data (initial balance, transactions, budgets, and savings pots) inside a transactional workflow.
+#### Requirement: Clean-Slate Registration with Opt-In Sample Data
+The system SHALL allow new users to register at `/signup` with name, email, and password (plus an optional preferred currency defaulting to `ZAR`), and SHALL provision newly registered accounts with a **clean financial slate by default** (zero transactions, budgets, and pots, and an optional user-specified starting balance defaulting to `0.00`), while offering an opt-in **"Start with sample data"** option to seed starter financial data inside a transactional workflow.
 
-- **Scenario: Successful registration with default currency**
-  - **WHEN** a visitor submits a valid name, unique email address, and password meeting minimum length (`>= 8` characters) without selecting a custom currency
-  - **THEN** the system creates the user account with `currency = "ZAR"`, hashes the password, seeds starter balance, transactions, budgets, and pots scoped to that user, starts an authenticated session, and redirects to `/`.
+- **Scenario: Registering with a clean slate and starting balance**
+  - **WHEN** a visitor completes `/signup` without enabling sample data and enters a valid non-negative starting balance (e.g., `2500.00`)
+  - **THEN** the system creates the user account with `currency = "ZAR"` (or selected currency), hashes the password, initializes `accountBalances` with `currentCents = 250000`, `incomeCents = 0`, `expensesCents = 0` inside `UnitOfWork`, creates no starter transactions/budgets/pots, starts an authenticated session, and redirects to `/`.
+- **Scenario: Registering with a clean slate and omitted starting balance**
+  - **WHEN** a visitor completes `/signup` without enabling sample data and leaves the starting balance blank
+  - **THEN** the system initializes `accountBalances` with `currentCents = 0`, `incomeCents = 0`, `expensesCents = 0` inside `UnitOfWork`.
+- **Scenario: Registering with sample starter data opted in**
+  - **WHEN** a visitor completes `/signup` with the **"Start with sample data"** option enabled
+  - **THEN** the system seeds starter balance (`current = 483600`, `income = 381425`, `expenses = 170050` cents), transactions (spanning June–August 2024 with latest timestamp `2024-08-19T14:23:11Z`), category budgets, and savings pots scoped to that user inside `UnitOfWork`.
 - **Scenario: Duplicate email registration**
   - **WHEN** a visitor submits an email already associated with an existing account
   - **THEN** registration fails with a `ConflictError` and displays an inline error without leaking sensitive account details.
 - **Scenario: Invalid registration input**
-  - **WHEN** required fields are blank, email format is invalid, or password is shorter than 8 characters
+  - **WHEN** required fields are blank, email format is invalid, password is shorter than 8 characters, or starting balance is negative/malformed
   - **THEN** the form prevents submission and displays inline validation messages per invalid field.
 
 #### Requirement: User Currency Preference
@@ -177,6 +184,16 @@ The system SHALL allow authenticated non-demo users to change their password on 
   - **WHEN** the authenticated user is the shared demo account (`demo@finance.app`)
   - **THEN** password changes and account deletion are disabled and rejected server-side with a clear notice so shared demo credentials remain intact.
 
+#### Requirement: Financial Data Reset on Profile
+The system SHALL allow authenticated non-demo users to reset their financial data from `/profile` after explicit confirmation, removing all transactions, budgets, and savings pots and resetting `accountBalances` (`current`, `income`, `expenses`) to `0` without deleting their user account or session.
+
+- **Scenario: Confirming financial data reset**
+  - **WHEN** an authenticated non-demo user confirms the Reset Financial Data dialog on `/profile`
+  - **THEN** the system atomically deletes all `transactions`, `budgets`, and `pots` owned by that user, sets `accountBalances` (`current`, `income`, `expenses`) to `0` inside `UnitOfWork`, revalidates all dashboard routes, and shows a confirmation toast.
+- **Scenario: Demo account reset protection**
+  - **WHEN** the authenticated user is the shared demo account (`demo@finance.app`)
+  - **THEN** the Reset Financial Data action is disabled in the UI and rejected server-side so shared demo data remains intact.
+
 #### Requirement: Permanent Account Deletion (Danger Zone)
 The system SHALL allow authenticated non-demo users to permanently delete their account from `/profile` after explicit confirmation (typing their account email in a confirmation dialog), atomically cascading deletion across all user-owned records and clearing their session.
 
@@ -189,7 +206,7 @@ The system SHALL allow authenticated non-demo users to permanently delete their 
 ### 3.2 Account Balance (`balance`)
 
 #### Requirement: Balance Tracking & Non-Negative Debit Invariant
-The system SHALL maintain an `AccountBalance` record per user containing `current`, `income`, and `expenses` (all in integer cents).
+The system SHALL maintain an `AccountBalance` record per user containing `current`, `income`, and `expenses` (all stored as non-negative integer cents).
 
 - **Scenario: Debit within available balance**
   - **WHEN** `accountBalance.debit(amount)` is called with `0 < amount <= current`
@@ -200,6 +217,35 @@ The system SHALL maintain an `AccountBalance` record per user containing `curren
 - **Scenario: Credit to balance**
   - **WHEN** `accountBalance.credit(amount)` is called with `amount > 0`
   - **THEN** `current` increases by `amount`.
+
+#### Requirement: Manual Account Balance Reconciliation
+The system SHALL allow authenticated users to update their account's `current`, `income`, and `expenses` amounts (stored as non-negative integer minor units) from the Current Balance card on the Overview dashboard (`/`).
+
+- **Scenario: Updating account balance with valid non-negative amounts**
+  - **WHEN** an authenticated user submits valid non-negative decimal amounts for `current`, `income`, and `expenses`
+  - **THEN** the system persists the updated values in integer cents, updates `updatedAt`, revalidates `/` and `/pots`, and displays the updated formatted totals in the user's preferred currency.
+- **Scenario: Rejecting negative or malformed balance amounts**
+  - **WHEN** a user submits a negative value, blank value, or value with more than 2 decimal places for `current`, `income`, or `expenses`
+  - **THEN** the system rejects the update with a validation error targeting the invalid field(s) and leaves stored balance values unchanged.
+
+#### Requirement: Atomic Balance Synchronization for Transactions
+The system SHALL keep `current`, `income`, and `expenses` synchronized with transaction creation (`applyTransaction`), edits (`replaceTransaction`), and deletions (`revertTransaction`) while upholding the non-negative cash balance invariant.
+
+- **Scenario: Applying an income transaction to balance**
+  - **WHEN** a positive-amount (income) transaction is applied to the user's account balance
+  - **THEN** `current` and `income` each increase by the transaction amount and `expenses` remains unchanged.
+- **Scenario: Applying an expense transaction within available balance**
+  - **WHEN** a negative-amount (expense) transaction whose absolute amount is less than or equal to `current` is applied to the user's account balance
+  - **THEN** `current` decreases by the absolute amount, `expenses` increases by the absolute amount, and `income` remains unchanged.
+- **Scenario: Rejecting an expense transaction exceeding available balance**
+  - **WHEN** an expense transaction's absolute amount exceeds `current`
+  - **THEN** the operation fails with `InsufficientFundsError` containing available and requested amounts in cents, and no balance or transaction changes are persisted.
+- **Scenario: Reverting a deleted transaction from balance**
+  - **WHEN** a previously recorded transaction is deleted
+  - **THEN** deleting an expense increases `current` and decreases `expenses` (clamped at zero), and deleting an income decreases `current` and `income` (clamped at zero).
+- **Scenario: Replacing an edited transaction amount on balance**
+  - **WHEN** a transaction's amount or type (income vs. expense) is edited
+  - **THEN** the net delta is applied atomically to `current`, `income`, and `expenses`, rejecting the edit with `InsufficientFundsError` without mutating state if the resulting `current` would be negative.
 
 ---
 
@@ -262,6 +308,60 @@ At `/transactions`, the system SHALL display the user's transactions paginated a
 - **Scenario: No matching transactions**
   - **WHEN** search/category criteria match 0 transactions
   - **THEN** an informative empty state is shown with a prompt to adjust or clear filters.
+
+#### Requirement: Manual Transaction Creation, Editing & Deletion
+The system SHALL allow authenticated users to create new income or expense transactions from `/` and `/transactions` (via `+ Add Transaction`), and to edit or delete their own transactions from `/transactions`, keeping `AccountBalance` atomically synchronized inside `UnitOfWork` and scoping all mutations strictly by `userId`.
+
+- **Invariants:**
+  - `name` is required, trimmed, and MUST be `1..80` characters.
+  - `category` MUST be one of the 10 canonical categories.
+  - `amount` MUST be a strictly positive decimal (up to 2 decimal places), stored as negative integer cents for `expense` and positive integer cents for `income`.
+  - `date` MUST be a valid calendar date; `recurring` is a boolean flag.
+- **Scenario: Creating an expense or income transaction**
+  - **WHEN** an authenticated user submits a valid expense (within `accountBalance.current`) or income transaction
+  - **THEN** the system persists the transaction with `source = 'manual'`, atomically updates `accountBalances` inside `UnitOfWork`, and revalidates `/`, `/transactions`, `/budgets`, and `/recurring-bills`.
+- **Scenario: Creating a recurring transaction**
+  - **WHEN** an authenticated user marks a new transaction as recurring
+  - **THEN** the persisted transaction has `recurring = true` and appears in `/recurring-bills` and the Overview recurring bills summary according to `ReferenceDatePolicy`.
+- **Scenario: Updating a transaction and synchronizing balance**
+  - **WHEN** an authenticated user edits a transaction they own (name, category, type, amount, date, or recurring flag)
+  - **THEN** the system atomically updates the transaction and applies the net balance delta inside `UnitOfWork`, revalidating `/`, `/transactions`, `/budgets`, and `/recurring-bills`.
+- **Scenario: Deleting a transaction**
+  - **WHEN** an authenticated user confirms deletion of a transaction they own
+  - **THEN** the system atomically deletes the transaction and reverts its impact on `accountBalances` inside `UnitOfWork`, revalidating `/`, `/transactions`, `/budgets`, and `/recurring-bills`.
+- **Scenario: Cross-user isolation**
+  - **WHEN** an authenticated user attempts to edit or delete a transaction that does not exist or belongs to another user
+  - **THEN** the system rejects the request with `NotFoundError` and makes no changes.
+
+#### Requirement: Bank Statement Import (PDF & CSV)
+At `/transactions`, the system SHALL provide a multi-step **Import Statement** workflow supporting both digitally generated `.pdf` statements (including password-protected South African and international bank PDFs) and RFC-4180 `.csv` statements, with auto-categorization, duplicate-safe batch import, and configurable balance reconciliation.
+
+- **CSV Parsing & Column Mapping:**
+  - Client-side RFC-4180 parsing (quoted fields, commas inside quotes, CRLF/LF, signed amounts or separate Debit/Credit columns, optional running Balance, `YYYY-MM-DD`, `YYYY/MM/DD`, `DD/MM/YYYY` dates).
+  - Auto-detects common bank column headers and allows adjusting column mappings before review; enforces a **5 MB** file size limit and **1,000-row** cap.
+- **PDF Text Extraction & Parsing:**
+  - Server-side text extraction via `PdfTextExtractorPort` (`unpdf`), accepting optional in-memory passwords for encrypted bank PDFs (never stored), enforcing a **10 MB** file size limit and **1,000-row** cap, and rejecting scanned/image-only PDFs with no extractable text.
+  - Parses South African and international statement lines (`DD/MM/YYYY`, `YYYY-MM-DD`, `DD MMM YYYY`, or `DD MMM` with inferred statement year, `Cr`/`Dr` suffixes, signed amounts, and trailing running balances) while filtering headers, footers, page numbers, and summary lines.
+- **Automatic Categorization & Review:**
+  - Suggests one of the 10 canonical categories via deterministic merchant keyword matching (including South African & international merchants, falling back to `General`).
+  - Review step allows per-row overrides for description, amount, category, recurring flag, and include/exclude selection before confirming import.
+- **Duplicate-Safe Batch Import & Balance Reconciliation:**
+  - Computes a format-agnostic deterministic per-row fingerprint (`stmt:<SHA-256>` of date, normalized description, `amountCents`, and per-day occurrence index) stored in `external_id`.
+  - Skips rows whose `external_id` already exists for the user, persists new rows atomically inside `UnitOfWork` with `source = 'csv_import'` or `'pdf_import'`, and reports `importedCount` and `skippedCount`.
+  - Supports three balance reconciliation modes:
+    1. **`none`** (default): Leave `accountBalances` unchanged.
+    2. **`apply_delta`**: Atomically update `income`, `expenses`, and `current` (clamped at `>= 0`) from newly imported rows.
+    3. **`set_statement_balance`**: Atomically set `current` to the latest non-negative statement running balance while incrementing `income` and `expenses` by newly imported rows.
+
+- **Scenario: Unlocking a password-protected bank statement PDF**
+  - **WHEN** a user uploads an encrypted `.pdf` statement without a password
+  - **THEN** the UI prompts for the PDF password inline; supplying the correct password extracts and parses rows in memory without persisting the password, while an incorrect password displays an inline error for retry.
+- **Scenario: Re-importing an overlapping statement across PDF or CSV**
+  - **WHEN** a user imports a statement containing rows already imported previously (even from the other format)
+  - **THEN** matching `external_id` fingerprints are skipped, only new rows are persisted, and the summary toast reports both `importedCount` and `skippedCount`.
+- **Scenario: Preserving identical same-day transactions within one statement**
+  - **WHEN** a single statement contains two rows with the same date, description, and amount
+  - **THEN** each row receives a distinct occurrence index in its fingerprint so both are imported, while re-uploading the same statement skips both.
 
 ---
 
@@ -371,11 +471,11 @@ All monetary columns store **integer cents**. Every user-owned table scopes reco
 
 | Entity | Key Fields | Constraints & Indexes |
 | :--- | :--- | :--- |
-| **`User`** | `id` (PK), `name`, `email`, `passwordHash`, `currency` (default `'ZAR'`), `createdAt`, `updatedAt` | `UNIQUE(email)`, `CHECK(currency IN ('ZAR', 'USD', 'EUR', 'GBP'))` |
-| **`AccountBalance`** | `id` (PK), `userId` (FK → `User`), `currentCents`, `incomeCents`, `expensesCents`, `updatedAt` | `UNIQUE(userId)`, `CHECK(currentCents >= 0)` |
-| **`Transaction`** | `id` (PK), `userId` (FK → `User`), `avatar`, `name`, `category`, `date`, `amountCents`, `recurring`, `createdAt` | `INDEX(userId, date DESC)`, `INDEX(userId, category, date DESC)`, `INDEX(userId, recurring)` |
-| **`Budget`** | `id` (PK), `userId` (FK → `User`), `category`, `maximumCents`, `theme`, `createdAt`, `updatedAt` | `UNIQUE(userId, category)`, `CHECK(maximumCents > 0)` |
-| **`Pot`** | `id` (PK), `userId` (FK → `User`), `name` (max 30), `targetCents`, `totalCents`, `theme`, `createdAt`, `updatedAt` | `INDEX(userId)`, `CHECK(targetCents > 0)`, `CHECK(totalCents >= 0)` |
+| **`User`** (`users`) | `id` (PK), `name`, `email`, `emailVerified`, `image`, `currency` (default `'ZAR'`), `createdAt`, `updatedAt` | `UNIQUE(email)`, `CHECK(currency IN ('ZAR', 'USD', 'EUR', 'GBP'))` *(Better Auth also maintains `sessions`, `accounts`, and `verifications` tables with `ON DELETE CASCADE`)* |
+| **`AccountBalance`** (`account_balances`) | `id` (PK), `userId` (FK → `users`), `currentCents`, `incomeCents`, `expensesCents`, `updatedAt` | `UNIQUE(userId)`, `CHECK(currentCents >= 0)`, `CHECK(incomeCents >= 0)`, `CHECK(expensesCents >= 0)` |
+| **`Transaction`** (`transactions`) | `id` (PK), `userId` (FK → `users`), `avatar`, `name`, `category`, `date`, `amountCents`, `recurring`, `source` (default `'manual'`), `externalId` (nullable), `createdAt` | `CHECK(category IN (...))`, `CHECK(source IN ('manual', 'csv_import', 'pdf_import', 'bank_sync'))`, `INDEX(userId, date DESC)`, `INDEX(userId, category, date DESC)`, `INDEX(userId, recurring)`, `UNIQUE(userId, externalId) WHERE externalId IS NOT NULL` |
+| **`Budget`** (`budgets`) | `id` (PK), `userId` (FK → `users`), `category`, `maximumCents`, `theme`, `createdAt`, `updatedAt` | `UNIQUE(userId, category)`, `CHECK(category IN (...))`, `CHECK(maximumCents > 0)` |
+| **`Pot`** (`pots`) | `id` (PK), `userId` (FK → `users`), `name` (max 30), `targetCents`, `totalCents` (default `0`), `theme`, `createdAt`, `updatedAt` | `INDEX(userId)`, `CHECK(char_length(btrim(name)) BETWEEN 1 AND 30)`, `CHECK(targetCents > 0)`, `CHECK(totalCents >= 0)` |
 
 ---
 
@@ -393,8 +493,8 @@ All monetary columns store **integer cents**. Every user-owned table scopes reco
 - **Form Validation**: All forms MUST display inline error messages near the offending field whenever required inputs are missing or violate domain constraints.
 
 ### 5.3 Consistency & Performance
-- **Transactional Integrity**: Multi-aggregate mutations (`DepositToPot`, `WithdrawFromPot`, `DeletePot`, `RegisterUser` + seeding) MUST execute atomically via `UnitOfWork` so partial updates never persist.
-- **Cache Freshness**: Server Actions MUST revalidate affected Next.js routes/paths (`revalidatePath`) so navigating between `/budgets`, `/pots`, and `/` never displays stale data.
+- **Transactional Integrity**: Multi-aggregate mutations (`CreateTransaction`, `UpdateTransaction`, `DeleteTransaction`, `ImportTransactions`, `DepositToPot`, `WithdrawFromPot`, `DeletePot`, `RegisterUser` + onboarding/seeding, `ResetAccountData`) MUST execute atomically via `UnitOfWork` so partial updates never persist.
+- **Cache Freshness**: Server Actions MUST revalidate affected Next.js routes/paths (`revalidatePath`) so navigating between `/`, `/transactions`, `/budgets`, `/pots`, `/recurring-bills`, and `/profile` never displays stale data.
 
 ---
 
@@ -403,8 +503,10 @@ All monetary columns store **integer cents**. Every user-owned table scopes reco
 | Capability / Area | Status | Notes |
 | :--- | :--- | :--- |
 | Design System & Figma Tokens (`src/app/globals.css`, `shadcn/ui`) | **Implemented** | Public Sans typography, text presets 1–5, color/spacing/radius tokens, `sonner` toasts, pointer cursor config |
-| Responsive Dashboard Shell (`Sidebar`, `BottomNav`, `PageHeader`, `NavigationProgressBar`) | **Implemented** | Desktop collapsible sidebar, tablet/mobile bottom nav, active route styling, top navigation progress bar |
-| Shared Domain Kernel (`Money`, `Currency`, `ThemeColor`, `TransactionCategory`, `Pagination`, `ReferenceDatePolicy`) | **Implemented** | Pure TypeScript value objects, policy, and domain error taxonomy |
-| Persistence & Auth (`PostgreSQL`, Drizzle ORM, `identity`, starter seeder) | **Implemented** | Better Auth + Drizzle repositories + `UnitOfWork` + starter dataset seeding |
+| Responsive Dashboard Shell (`Sidebar`, `BottomNav`, `PageHeader`, `NavigationProgressBar`) | **Implemented** | Desktop collapsible sidebar, tablet/mobile bottom nav (including `/profile`), active route styling, top navigation progress bar |
+| Shared Domain Kernel (`Money`, `Currency`, `ThemeColor`, `TransactionCategory`, `Pagination`, `ReferenceDatePolicy`) | **Implemented** | Pure TypeScript value objects, policy, and domain error taxonomy (`shared-domain-kernel`) |
+| Persistence & Auth (`PostgreSQL`, Drizzle ORM, `identity`, clean-slate onboarding & starter seeder) | **Implemented** | Better Auth + Drizzle repositories + `UnitOfWork` + Docker Compose PostgreSQL + Drizzle migrations (`database-infrastructure`, `identity-auth`) |
 | Core Feature Modules (`balance`, `transactions`, `recurring-bills`, `pots`, `budgets`, `overview`) | **Implemented** | Full Clean Architecture / DDD modules with unit & PostgreSQL integration tests |
-| User Profile & Settings (`/profile`) | **Proposed** | Tracked via OpenSpec change `user-profile-settings` |
+| User Profile & Settings (`/profile`) | **Implemented** | Display name/avatar, currency preference (`ZAR`/`USD`/`EUR`/`GBP`), password change, sign-out, financial data reset, and account deletion with demo-account guards (`user-profile-settings`) |
+| Manual Balance Reconciliation & Transaction CRUD | **Implemented** | Edit balance dialog on `/`, add/edit/delete transactions with atomic balance sync, clean-slate signup with optional starting balance & opt-in sample data, and `/profile` data reset (`manual-transactions-and-balance`) |
+| Bank Statement Import (PDF & CSV) | **Implemented** | Multi-step `.pdf` (including password-protected SA/international bank PDFs via `unpdf`) and `.csv` upload, column mapping, keyword auto-categorization, duplicate-safe fingerprinting (`external_id`), and balance reconciliation modes (`csv-statement-import`) |

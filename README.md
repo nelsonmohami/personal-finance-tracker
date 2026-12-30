@@ -6,9 +6,9 @@ A full-stack personal finance web application for tracking account balances, tra
 
 ## About the Application
 
-**Personal Finance Tracker** brings everyday money management into a single, responsive workspace. Instead of juggling spreadsheets across spending limits, savings goals, and upcoming bills, users get a unified financial hub backed by per-user PostgreSQL persistence, integer-cent monetary precision, and atomic balance transfers.
+**Personal Finance Tracker** brings everyday money management into a single, responsive workspace. Instead of juggling spreadsheets across spending limits, savings goals, and upcoming bills, users get a unified financial hub backed by per-user PostgreSQL persistence, integer-cent monetary precision, atomic balance transfers, manual transaction & balance management, and PDF/CSV bank statement imports.
 
-New accounts are automatically seeded with realistic starter data (or visitors can explore immediately via a one-click demo account), making it easy to inspect cash flow trends, adjust monthly budgets, allocate funds into savings pots, and monitor due bills right away across desktop, tablet, and mobile devices.
+New accounts start with a clean financial slate (with an optional starting balance) or can opt in to realistic starter sample data during sign-up — and visitors can explore immediately via a one-click pre-seeded demo account across desktop, tablet, and mobile devices.
 
 ---
 
@@ -16,12 +16,15 @@ New accounts are automatically seeded with realistic starter data (or visitors c
 
 - **Overview Dashboard (`/`)**
   - At-a-glance snapshot of **Current Balance**, **Income**, and **Expenses**, alongside summary widgets for **Savings Pots**, **Category Budgets** (with donut chart), **Latest Transactions**, and **Recurring Bills**.
+  - **Manual Balance Reconciliation** directly from the Current Balance card (`Edit Balance`) and a quick **`+ Add Transaction`** action in the page header.
   - Quick deep links from every widget jump directly into the corresponding detail view.
 
-- **Transactions Ledger (`/transactions`)**
+- **Transactions Ledger & Bank Statement Import (`/transactions`)**
   - Browse your full transaction history paginated at **10 items per page**.
   - Search by vendor name or amount, filter across **10 spending categories** (`Entertainment`, `Bills`, `Groceries`, `Dining Out`, `Transportation`, `Personal Care`, `Education`, `Lifestyle`, `Shopping`, `General`), and sort by **Latest**, **Oldest**, **A to Z**, **Z to A**, **Highest**, or **Lowest**.
   - URL-synced query parameters keep filters, sorting, and pagination bookmarkable and directly linkable from Budgets.
+  - **Manual Transaction CRUD**: Add, edit, and delete income or expense transactions (including recurring flags) with atomic `AccountBalance` synchronization.
+  - **Bank Statement Import (PDF & CSV)**: Multi-step import modal supporting digitally generated `.pdf` statements (including password-protected South African & international bank PDFs unlocked in memory via `unpdf`) and RFC-4180 `.csv` statements with auto-detected column mapping, deterministic merchant keyword auto-categorization, format-agnostic duplicate detection (`external_id` fingerprinting), and configurable balance reconciliation (`none`, `apply_delta`, or `set_statement_balance`).
 
 - **Category Budgets (`/budgets`)**
   - Create, edit, and delete monthly spending caps per category with a color-coded **donut chart** breakdown of total spending versus total limits.
@@ -37,8 +40,12 @@ New accounts are automatically seeded with realistic starter data (or visitors c
   - Automatically deduplicates recurring monthly transactions into one entry per vendor with its monthly due day and latest amount.
   - Tracks current-month status across **Paid**, **Upcoming**, and **Due Soon** (unpaid bills due within 5 days of the active reference date), complete with search and multi-order sorting.
 
+- **User Profile & Settings (`/profile`)**
+  - Manage display name and avatar presets, view read-only email and membership date, and switch preferred display currency (`ZAR` default, `USD`, `EUR`, `GBP`) with instant re-formatting and no FX conversion.
+  - Change account password (with optional other-session revocation), sign out, **Reset Financial Data** back to a clean slate, or permanently **Delete Account** with email confirmation (with safeguards protecting the shared demo account).
+
 - **Authentication, Validation & Accessibility**
-  - Sign up (`/signup`), log in (`/login`), or try the demo account with isolated per-user data behind authenticated routes.
+  - Sign up (`/signup`) with a clean slate (optional starting balance) or opt-in sample data, log in (`/login`), or explore via the pre-seeded demo account with isolated per-user data behind authenticated routes.
   - Inline validation messages across all forms, full keyboard-only navigation with visible focus states, and a responsive layout featuring a collapsible desktop sidebar and tablet/mobile bottom navigation.
 
 ---
@@ -55,10 +62,11 @@ New accounts are automatically seeded with realistic starter data (or visitors c
 ## Tech Stack at a Glance
 
 - **Framework:** Next.js 16 (App Router), React 19, TypeScript 5
-- **Styling & UI:** Tailwind CSS v4, shadcn/ui (Radix UI primitives), Lucide Icons, `Public Sans` design tokens
+- **Styling & UI:** Tailwind CSS v4, shadcn/ui (Radix UI primitives), Lucide Icons, Sonner toasts, `Public Sans` design tokens
 - **Charts & Forms:** Recharts, React Hook Form, Zod
-- **Persistence & Auth:** PostgreSQL, Drizzle ORM (behind Repository & `UnitOfWork` ports), Better Auth / Auth.js v5
-- **Testing:** Vitest (unit & integration), Playwright (E2E)
+- **Persistence & Auth:** PostgreSQL (local Docker Compose or hosted), Drizzle ORM (behind Repository & `UnitOfWork` ports), Better Auth
+- **Statement Import:** Pure-domain RFC-4180 CSV parser & `unpdf` (serverless-safe PDF text extraction)
+- **Architecture & Testing:** `eslint-plugin-boundaries` (Clean Architecture enforcement), Vitest (unit & PostgreSQL integration tests)
 
 For architectural decisions and layer boundaries, see [ARCHITECTURE.md](./ARCHITECTURE.md).
 
@@ -70,11 +78,15 @@ For architectural decisions and layer boundaries, see [ARCHITECTURE.md](./ARCHIT
 
 - Node.js `>= 20`
 - npm (included with Node.js)
+- Docker & Docker Compose (for local PostgreSQL) or an external PostgreSQL instance
 
 ### Run Locally
 
 ```bash
+cp .env.example .env
 npm install
+npm run db:up
+npm run db:migrate
 npm run dev
 ```
 
@@ -87,4 +99,12 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 | `npm run dev` | Start the Next.js development server |
 | `npm run build` | Build the application for production |
 | `npm run start` | Start the production server |
-| `npm run lint` | Run ESLint across the codebase |
+| `npm run lint` | Run ESLint (including Clean Architecture boundary rules) |
+| `npm run test` | Run all Vitest unit and integration tests once |
+| `npm run test:watch` | Run Vitest in watch mode |
+| `npm run db:up` | Start the local PostgreSQL container via Docker Compose |
+| `npm run db:down` | Stop the local PostgreSQL container |
+| `npm run db:generate` | Generate Drizzle SQL migrations from schema changes |
+| `npm run db:migrate` | Apply pending Drizzle migrations to PostgreSQL |
+| `npm run db:push` | Push Drizzle schema directly to PostgreSQL |
+| `npm run db:studio` | Launch Drizzle Studio to inspect database tables |
