@@ -1,0 +1,48 @@
+name: Migrate Staging Database
+
+on:
+  push:
+    branches:
+      - staging
+    paths:
+      - "drizzle/**"
+      - "drizzle.config.ts"
+      - ".github/workflows/migrate-staging.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: db-migrate-staging
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    name: Run Drizzle Migrations (Staging)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify STAGING_DATABASE_URL secret
+        env:
+          DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Missing STAGING_DATABASE_URL secret in GitHub repository settings."
+            exit 1
+          fi
+
+      - name: Apply Drizzle migrations to Supabase (Staging)
+        env:
+          DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+        run: npm run db:migrate
