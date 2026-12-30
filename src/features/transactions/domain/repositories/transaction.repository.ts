@@ -24,6 +24,22 @@ export interface TransactionPageResult {
 }
 
 export interface TransactionRepository {
+  findById(
+    id: string,
+    userId: string,
+    tx?: TransactionContext,
+  ): Promise<Transaction | null>;
+  save(transaction: Transaction, tx?: TransactionContext): Promise<void>;
+  saveMany(
+    transactions: readonly Transaction[],
+    tx?: TransactionContext,
+  ): Promise<void>;
+  findExistingExternalIds(
+    userId: string,
+    externalIds: readonly string[],
+    tx?: TransactionContext,
+  ): Promise<ReadonlySet<string>>;
+  delete(id: string, userId: string, tx?: TransactionContext): Promise<void>;
   findPaginated(
     query: TransactionListQuery,
     tx?: TransactionContext,

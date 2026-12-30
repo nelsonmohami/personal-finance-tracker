@@ -13,6 +13,7 @@ import {
 import { users } from "./auth";
 
 const CANONICAL_CATEGORIES_SQL = sql`'Entertainment', 'Bills', 'Groceries', 'Dining Out', 'Transportation', 'Personal Care', 'Education', 'Lifestyle', 'Shopping', 'General'`;
+const TRANSACTION_SOURCES_SQL = sql`'manual', 'csv_import', 'pdf_import', 'bank_sync'`;
 
 export const accountBalances = pgTable(
   "account_balances",
@@ -49,6 +50,8 @@ export const transactions = pgTable(
     date: timestamp("date", { withTimezone: true }).notNull(),
     amountCents: bigint("amount_cents", { mode: "number" }).notNull(),
     recurring: boolean("recurring").notNull().default(false),
+    source: text("source").notNull().default("manual"),
+    externalId: text("external_id"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -58,6 +61,10 @@ export const transactions = pgTable(
       "transactions_category_check",
       sql`${table.category} IN (${CANONICAL_CATEGORIES_SQL})`,
     ),
+    check(
+      "transactions_source_check",
+      sql`${table.source} IN (${TRANSACTION_SOURCES_SQL})`,
+    ),
     index("transactions_user_date_idx").on(table.userId, table.date.desc()),
     index("transactions_user_category_date_idx").on(
       table.userId,
@@ -65,6 +72,9 @@ export const transactions = pgTable(
       table.date.desc(),
     ),
     index("transactions_user_recurring_idx").on(table.userId, table.recurring),
+    uniqueIndex("transactions_user_external_id_unique")
+      .on(table.userId, table.externalId)
+      .where(sql`${table.externalId} IS NOT NULL`),
   ],
 );
 

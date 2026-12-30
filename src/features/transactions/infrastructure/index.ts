@@ -4,3 +4,4 @@ export {
   type NewTransactionRow,
   type TransactionRow,
 } from "./mappers/transaction.mapper";
+export { UnpdfTextExtractor } from "./unpdf-text-extractor";

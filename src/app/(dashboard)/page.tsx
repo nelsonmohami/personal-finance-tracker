@@ -5,6 +5,7 @@ import { Skeleton } from "@/shared/presentation/components/ui/skeleton";
 import { getContainer } from "@/infrastructure/container";
 import { BalanceSummaryCards } from "@/features/balance/presentation";
 import { OverviewView } from "@/features/overview/presentation";
+import { AddTransactionButton } from "@/features/transactions/presentation";
 
 export const metadata: Metadata = {
   title: "Overview | Personal Finance Tracker",
@@ -12,11 +13,13 @@ export const metadata: Metadata = {
 
 function OverviewSkeleton() {
   return (
-    <div
-      aria-busy="true"
-      aria-label="Loading financial overview"
-      className="flex flex-col gap-space-400"
-    >
+    <>
+      <PageHeader title="Overview" />
+      <div
+        aria-busy="true"
+        aria-label="Loading financial overview"
+        className="flex flex-col gap-space-400"
+      >
       <div className="grid grid-cols-1 gap-space-150 md:grid-cols-3 md:gap-space-300">
         <div className="flex flex-col gap-space-150 rounded-xl bg-grey-900 p-space-250 md:p-space-300">
           <Skeleton className="h-4 w-28 bg-white/20" />
@@ -44,6 +47,7 @@ function OverviewSkeleton() {
         </div>
       </div>
     </div>
+    </>
   );
 }
 
@@ -57,24 +61,31 @@ async function OverviewContent() {
   });
 
   return (
-    <div className="flex flex-col gap-space-400">
-      <BalanceSummaryCards
-        formattedCurrent={data.balance.formattedCurrent}
-        formattedIncome={data.balance.formattedIncome}
-        formattedExpenses={data.balance.formattedExpenses}
+    <>
+      <PageHeader
+        title="Overview"
+        action={<AddTransactionButton currencySymbol={data.currencySymbol} />}
       />
-      <OverviewView data={data} />
-    </div>
+      <div className="flex flex-col gap-space-400">
+        <BalanceSummaryCards
+          formattedCurrent={data.balance.formattedCurrent}
+          formattedIncome={data.balance.formattedIncome}
+          formattedExpenses={data.balance.formattedExpenses}
+          currentCents={data.balance.currentCents}
+          incomeCents={data.balance.incomeCents}
+          expensesCents={data.balance.expensesCents}
+          currencySymbol={data.currencySymbol}
+        />
+        <OverviewView data={data} />
+      </div>
+    </>
   );
 }
 
 export default function OverviewPage() {
   return (
-    <>
-      <PageHeader title="Overview" />
-      <Suspense fallback={<OverviewSkeleton />}>
-        <OverviewContent />
-      </Suspense>
-    </>
+    <Suspense fallback={<OverviewSkeleton />}>
+      <OverviewContent />
+    </Suspense>
   );
 }

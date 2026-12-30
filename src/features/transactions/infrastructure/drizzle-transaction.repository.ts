@@ -67,7 +67,105 @@ function buildOrderBy(sort: TransactionSort): SQL[] {
 }
 
 export class DrizzleTransactionRepository implements TransactionRepository {
-  constructor(private readonly db: Database) {}
+  constructor(private readonly db: Database) { }
+
+  async findById(
+    id: string,
+    userId: string,
+    tx?: TransactionContext,
+  ): Promise<Transaction | null> {
+    const executor = resolveDbClient(this.db, tx);
+
+    const rows = await executor
+      .select()
+      .from(transactions)
+      .where(and(eq(transactions.id, id), eq(transactions.userId, userId)))
+      .limit(1);
+
+    const row = rows[0];
+    return row ? TransactionMapper.toDomain(row) : null;
+  }
+
+  async save(
+    transaction: Transaction,
+    tx?: TransactionContext,
+  ): Promise<void> {
+    const executor = resolveDbClient(this.db, tx);
+    const persistence = TransactionMapper.toPersistence(transaction);
+
+    await executor
+      .insert(transactions)
+      .values(persistence)
+      .onConflictDoUpdate({
+        target: transactions.id,
+        set: {
+          avatar: persistence.avatar,
+          name: persistence.name,
+          category: persistence.category,
+          date: persistence.date,
+          amountCents: persistence.amountCents,
+          recurring: persistence.recurring,
+        },
+      });
+  }
+
+  async saveMany(
+    items: readonly Transaction[],
+    tx?: TransactionContext,
+  ): Promise<void> {
+    if (items.length === 0) {
+      return;
+    }
+
+    const executor = resolveDbClient(this.db, tx);
+    const values = items.map(TransactionMapper.toPersistence);
+
+    await executor
+      .insert(transactions)
+      .values(values)
+      .onConflictDoNothing();
+  }
+
+  async findExistingExternalIds(
+    userId: string,
+    externalIds: readonly string[],
+    tx?: TransactionContext,
+  ): Promise<ReadonlySet<string>> {
+    if (externalIds.length === 0) {
+      return new Set();
+    }
+
+    const executor = resolveDbClient(this.db, tx);
+    const rows = await executor
+      .select({ externalId: transactions.externalId })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          inArray(transactions.externalId, [...externalIds]),
+        ),
+      );
+
+    const existing = new Set<string>();
+    for (const row of rows) {
+      if (row.externalId) {
+        existing.add(row.externalId);
+      }
+    }
+    return existing;
+  }
+
+  async delete(
+    id: string,
+    userId: string,
+    tx?: TransactionContext,
+  ): Promise<void> {
+    const executor = resolveDbClient(this.db, tx);
+
+    await executor
+      .delete(transactions)
+      .where(and(eq(transactions.id, id), eq(transactions.userId, userId)));
+  }
 
   async findPaginated(
     query: TransactionListQuery,

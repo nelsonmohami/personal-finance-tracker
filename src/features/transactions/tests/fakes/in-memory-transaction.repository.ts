@@ -22,6 +22,8 @@ function cloneTransaction(tx: Transaction): Transaction {
     date: tx.date,
     amount: tx.amount,
     recurring: tx.recurring,
+    source: tx.source,
+    externalId: tx.externalId,
     createdAt: tx.createdAt,
   });
 }
@@ -115,6 +117,86 @@ export class InMemoryTransactionRepository implements TransactionRepository {
 
   clear(): void {
     this.items.length = 0;
+  }
+
+  async findById(
+    id: string,
+    userId: string,
+    _tx?: TransactionContext,
+  ): Promise<Transaction | null> {
+    void _tx;
+    const found = this.items.find((tx) => tx.id === id && tx.userId === userId);
+    return found ? cloneTransaction(found) : null;
+  }
+
+  async save(transaction: Transaction, _tx?: TransactionContext): Promise<void> {
+    void _tx;
+    const index = this.items.findIndex(
+      (tx) => tx.id === transaction.id && tx.userId === transaction.userId,
+    );
+    const cloned = cloneTransaction(transaction);
+    if (index >= 0) {
+      this.items[index] = cloned;
+    } else {
+      this.items.push(cloned);
+    }
+  }
+
+  async saveMany(
+    transactionsToSave: readonly Transaction[],
+    _tx?: TransactionContext,
+  ): Promise<void> {
+    void _tx;
+    for (const tx of transactionsToSave) {
+      if (
+        tx.externalId !== null &&
+        this.items.some(
+          (existing) =>
+            existing.userId === tx.userId &&
+            existing.externalId === tx.externalId,
+        )
+      ) {
+        continue;
+      }
+      await this.save(tx);
+    }
+  }
+
+  async findExistingExternalIds(
+    userId: string,
+    externalIds: readonly string[],
+    _tx?: TransactionContext,
+  ): Promise<ReadonlySet<string>> {
+    void _tx;
+    if (externalIds.length === 0) {
+      return new Set();
+    }
+    const requested = new Set(externalIds);
+    const existing = new Set<string>();
+    for (const tx of this.items) {
+      if (
+        tx.userId === userId &&
+        tx.externalId !== null &&
+        requested.has(tx.externalId)
+      ) {
+        existing.add(tx.externalId);
+      }
+    }
+    return existing;
+  }
+
+  async delete(
+    id: string,
+    userId: string,
+    _tx?: TransactionContext,
+  ): Promise<void> {
+    void _tx;
+    const index = this.items.findIndex(
+      (tx) => tx.id === id && tx.userId === userId,
+    );
+    if (index >= 0) {
+      this.items.splice(index, 1);
+    }
   }
 
   async findPaginated(
