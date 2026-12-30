@@ -24,6 +24,13 @@ export interface TransactionPageResult {
 }
 
 export interface TransactionRepository {
+  findById(
+    id: string,
+    userId: string,
+    tx?: TransactionContext,
+  ): Promise<Transaction | null>;
+  save(transaction: Transaction, tx?: TransactionContext): Promise<void>;
+  delete(id: string, userId: string, tx?: TransactionContext): Promise<void>;
   findPaginated(
     query: TransactionListQuery,
     tx?: TransactionContext,

@@ -28,7 +28,7 @@ function createTestSetup() {
 }
 
 describe("RegisterUserUseCase", () => {
-  it("registers a new user with default ZAR currency and seeds starter data inside UnitOfWork", async () => {
+  it("registers a new user with default ZAR currency and a clean slate inside UnitOfWork", async () => {
     const { authService, userSeeder, unitOfWork, useCase } = createTestSetup();
 
     const result = await useCase.execute({
@@ -45,7 +45,40 @@ describe("RegisterUserUseCase", () => {
     });
     expect(authService.currentUserId).toBe("user-1");
     expect(unitOfWork.committedCount).toBe(1);
+    expect(userSeeder.hasInitializedEmpty("user-1")).toBe(true);
+    expect(userSeeder.getInitialBalanceCents("user-1")).toBe(0);
+    expect(userSeeder.hasSeeded("user-1")).toBe(false);
+    expect(userSeeder.emptyInitCalls[0]?.tx).toBeDefined();
+  });
+
+  it("initializes an empty account with the user-provided starting balance", async () => {
+    const { userSeeder, useCase } = createTestSetup();
+
+    await useCase.execute({
+      name: "Naledi",
+      email: "naledi@example.com",
+      password: "password123",
+      startingBalanceDecimal: "2500.75",
+    });
+
+    expect(userSeeder.hasInitializedEmpty("user-1")).toBe(true);
+    expect(userSeeder.getInitialBalanceCents("user-1")).toBe(250075);
+    expect(userSeeder.hasSeeded("user-1")).toBe(false);
+  });
+
+  it("seeds starter sample data when includeSampleData is true", async () => {
+    const { userSeeder, unitOfWork, useCase } = createTestSetup();
+
+    await useCase.execute({
+      name: "Sample Explorer",
+      email: "sample@example.com",
+      password: "password123",
+      includeSampleData: true,
+    });
+
+    expect(unitOfWork.committedCount).toBe(1);
     expect(userSeeder.hasSeeded("user-1")).toBe(true);
+    expect(userSeeder.hasInitializedEmpty("user-1")).toBe(false);
     expect(userSeeder.calls[0]?.tx).toBeDefined();
   });
 
@@ -79,10 +112,10 @@ describe("RegisterUserUseCase", () => {
       }),
     ).rejects.toThrow(ConflictError);
 
-    expect(userSeeder.calls).toHaveLength(1);
+    expect(userSeeder.emptyInitCalls).toHaveLength(1);
   });
 
-  it("rejects invalid fields with ValidationError and fieldErrors", async () => {
+  it("rejects invalid fields including negative starting balance with ValidationError", async () => {
     const { useCase } = createTestSetup();
 
     let caught: unknown;
@@ -92,6 +125,7 @@ describe("RegisterUserUseCase", () => {
         email: "bad-email",
         password: "short",
         currency: "JPY",
+        startingBalanceDecimal: "-100",
       });
     } catch (error) {
       caught = error;
@@ -103,9 +137,10 @@ describe("RegisterUserUseCase", () => {
     expect(err.fieldErrors?.email).toBeDefined();
     expect(err.fieldErrors?.password).toBeDefined();
     expect(err.fieldErrors?.currency).toBeDefined();
+    expect(err.fieldErrors?.startingBalance).toBeDefined();
   });
 
-  it("performs compensating signOut and user deletion when starter seeding fails", async () => {
+  it("performs compensating signOut and user deletion when provisioning fails", async () => {
     const { userRepository, authService, userSeeder, unitOfWork, useCase } =
       createTestSetup();
 

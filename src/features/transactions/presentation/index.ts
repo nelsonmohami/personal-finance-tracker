@@ -5,6 +5,28 @@ export {
   type RawSearchParams,
 } from "./schemas/transaction-query.schema";
 export {
+  transactionFormSchema,
+  type TransactionFormValues,
+} from "./schemas/transaction.schema";
+export {
+  createTransactionAction,
+  deleteTransactionAction,
+  updateTransactionAction,
+  type TransactionActionResult,
+} from "./actions/transaction.actions";
+export {
+  AddTransactionButton,
+  type AddTransactionButtonProps,
+} from "./components/add-transaction-button";
+export {
+  DeleteTransactionDialog,
+  type DeleteTransactionDialogProps,
+} from "./components/delete-transaction-dialog";
+export {
+  TransactionFormDialog,
+  type TransactionFormDialogProps,
+} from "./components/transaction-form-dialog";
+export {
   TransactionsFilterBar,
   type TransactionsFilterBarProps,
 } from "./components/transactions-filter-bar";

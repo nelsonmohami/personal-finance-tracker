@@ -4,10 +4,18 @@ import { getDb, type Database } from "@/infrastructure/db/client";
 import { SystemClock } from "@/infrastructure/db/system-clock";
 import { DrizzleUnitOfWork } from "@/infrastructure/db/unit-of-work";
 import { DrizzleUserSeeder } from "@/infrastructure/seed/user-seeder";
-import { GetAccountBalanceUseCase } from "@/features/balance/application";
+import {
+  GetAccountBalanceUseCase,
+  UpdateAccountBalanceUseCase,
+} from "@/features/balance/application";
 import type { AccountBalanceRepository } from "@/features/balance/domain";
 import { DrizzleAccountBalanceRepository } from "@/features/balance/infrastructure";
-import { ListTransactionsUseCase } from "@/features/transactions/application";
+import {
+  CreateTransactionUseCase,
+  DeleteTransactionUseCase,
+  ListTransactionsUseCase,
+  UpdateTransactionUseCase,
+} from "@/features/transactions/application";
 import type { TransactionRepository } from "@/features/transactions/domain";
 import { DrizzleTransactionRepository } from "@/features/transactions/infrastructure";
 import { ListRecurringBillsUseCase } from "@/features/recurring-bills/application";
@@ -38,6 +46,7 @@ import {
   LoginUserUseCase,
   LogoutUserUseCase,
   RegisterUserUseCase,
+  ResetAccountDataUseCase,
   UpdateCurrencyPreferenceUseCase,
   UpdateProfileUseCase,
   type AuthServicePort,
@@ -63,8 +72,12 @@ export interface AppContainer {
   readonly userSeeder: UserSeederPort;
   readonly accountBalanceRepository: AccountBalanceRepository;
   readonly getAccountBalanceUseCase: GetAccountBalanceUseCase;
+  readonly updateAccountBalanceUseCase: UpdateAccountBalanceUseCase;
   readonly transactionRepository: TransactionRepository;
   readonly listTransactionsUseCase: ListTransactionsUseCase;
+  readonly createTransactionUseCase: CreateTransactionUseCase;
+  readonly updateTransactionUseCase: UpdateTransactionUseCase;
+  readonly deleteTransactionUseCase: DeleteTransactionUseCase;
   readonly listRecurringBillsUseCase: ListRecurringBillsUseCase;
   readonly potRepository: PotRepository;
   readonly listPotsUseCase: ListPotsUseCase;
@@ -93,6 +106,7 @@ export interface AppContainer {
   readonly updateProfileUseCase: UpdateProfileUseCase;
   readonly changePasswordUseCase: ChangePasswordUseCase;
   readonly deleteAccountUseCase: DeleteAccountUseCase;
+  readonly resetAccountDataUseCase: ResetAccountDataUseCase;
 }
 
 export interface CreateContainerOverrides {
@@ -134,12 +148,34 @@ export function createContainer(
   const getAccountBalanceUseCase =
     overrides.getAccountBalanceUseCase ??
     new GetAccountBalanceUseCase(accountBalanceRepository);
+  const updateAccountBalanceUseCase = new UpdateAccountBalanceUseCase(
+    accountBalanceRepository,
+    clock,
+  );
 
   const transactionRepository =
     overrides.transactionRepository ?? new DrizzleTransactionRepository(db);
   const listTransactionsUseCase =
     overrides.listTransactionsUseCase ??
     new ListTransactionsUseCase(transactionRepository);
+  const createTransactionUseCase = new CreateTransactionUseCase(
+    transactionRepository,
+    accountBalanceRepository,
+    unitOfWork,
+    clock,
+  );
+  const updateTransactionUseCase = new UpdateTransactionUseCase(
+    transactionRepository,
+    accountBalanceRepository,
+    unitOfWork,
+    clock,
+  );
+  const deleteTransactionUseCase = new DeleteTransactionUseCase(
+    transactionRepository,
+    accountBalanceRepository,
+    unitOfWork,
+    clock,
+  );
   const listRecurringBillsUseCase =
     overrides.listRecurringBillsUseCase ??
     new ListRecurringBillsUseCase(transactionRepository, clock);
@@ -233,6 +269,12 @@ export function createContainer(
     authService,
     DEFAULT_DEMO_ACCOUNT.email,
   );
+  const resetAccountDataUseCase = new ResetAccountDataUseCase(
+    userRepository,
+    userSeeder,
+    unitOfWork,
+    DEFAULT_DEMO_ACCOUNT.email,
+  );
 
   return {
     db,
@@ -241,8 +283,12 @@ export function createContainer(
     userSeeder,
     accountBalanceRepository,
     getAccountBalanceUseCase,
+    updateAccountBalanceUseCase,
     transactionRepository,
     listTransactionsUseCase,
+    createTransactionUseCase,
+    updateTransactionUseCase,
+    deleteTransactionUseCase,
     listRecurringBillsUseCase,
     potRepository,
     listPotsUseCase,
@@ -271,6 +317,7 @@ export function createContainer(
     updateProfileUseCase,
     changePasswordUseCase,
     deleteAccountUseCase,
+    resetAccountDataUseCase,
   };
 }
 

@@ -1,9 +1,11 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { Currency } from "@/shared/domain";
 import { PageHeader } from "@/shared/presentation/components/layout/page-header";
 import { Skeleton } from "@/shared/presentation/components/ui/skeleton";
 import { getContainer } from "@/infrastructure/container";
 import {
+  AddTransactionButton,
   parseTransactionSearchParams,
   TransactionsLedgerView,
   type RawSearchParams,
@@ -19,11 +21,13 @@ interface TransactionsPageProps {
 
 function TransactionsLedgerSkeleton() {
   return (
-    <section
-      aria-busy="true"
-      aria-label="Loading transactions"
-      className="flex flex-col gap-space-300 rounded-xl bg-white p-space-200 md:p-space-300 lg:p-space-400"
-    >
+    <>
+      <PageHeader title="Transactions" />
+      <section
+        aria-busy="true"
+        aria-label="Loading transactions"
+        className="flex flex-col gap-space-300 rounded-xl bg-white p-space-200 md:p-space-300 lg:p-space-400"
+      >
       <div className="flex flex-wrap items-center justify-between gap-space-200">
         <Skeleton className="h-[45px] w-full max-w-[380px] rounded-lg" />
         <div className="flex gap-space-200">
@@ -43,6 +47,7 @@ function TransactionsLedgerSkeleton() {
         ))}
       </div>
     </section>
+    </>
   );
 }
 
@@ -68,18 +73,25 @@ async function TransactionsContent({
     currencyCode: session.currency,
   });
 
-  return <TransactionsLedgerView data={data} />;
+  const currencySymbol = Currency.fromCode(data.currencyCode).symbol;
+
+  return (
+    <>
+      <PageHeader
+        title="Transactions"
+        action={<AddTransactionButton currencySymbol={currencySymbol} />}
+      />
+      <TransactionsLedgerView data={data} />
+    </>
+  );
 }
 
 export default function TransactionsPage({
   searchParams,
 }: TransactionsPageProps) {
   return (
-    <>
-      <PageHeader title="Transactions" />
-      <Suspense fallback={<TransactionsLedgerSkeleton />}>
-        <TransactionsContent searchParams={searchParams} />
-      </Suspense>
-    </>
+    <Suspense fallback={<TransactionsLedgerSkeleton />}>
+      <TransactionsContent searchParams={searchParams} />
+    </Suspense>
   );
 }

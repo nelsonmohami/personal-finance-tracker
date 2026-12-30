@@ -169,3 +169,23 @@ export async function deleteAccountAction(
 
   redirect("/login");
 }
+
+export async function resetAccountDataAction(): Promise<ProfileActionResult> {
+  const container = getContainer();
+  const session = await container.sessionService.requireSession();
+
+  try {
+    await container.resetAccountDataUseCase.execute({
+      userId: session.userId,
+    });
+    revalidatePath("/");
+    revalidatePath("/transactions");
+    revalidatePath("/budgets");
+    revalidatePath("/pots");
+    revalidatePath("/recurring-bills");
+    revalidatePath("/profile");
+    return { ok: true };
+  } catch (error) {
+    return mapProfileError(error);
+  }
+}

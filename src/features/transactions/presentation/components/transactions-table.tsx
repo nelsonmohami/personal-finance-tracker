@@ -2,7 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { MoreHorizontal } from "lucide-react";
 import { Button } from "@/shared/presentation/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/shared/presentation/components/ui/dropdown-menu";
 import {
   Table,
   TableBody,
@@ -23,26 +31,75 @@ export interface TransactionsTableProps {
   readonly items: readonly TransactionDto[];
   readonly activeSearch: string;
   readonly activeCategory: TransactionCategoryFilter;
+  readonly onEdit?: (transaction: TransactionDto) => void;
+  readonly onDelete?: (transaction: TransactionDto) => void;
+}
+
+function TransactionRowActions({
+  transaction,
+  onEdit,
+  onDelete,
+}: {
+  readonly transaction: TransactionDto;
+  readonly onEdit: (transaction: TransactionDto) => void;
+  readonly onDelete: (transaction: TransactionDto) => void;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={`Actions for ${transaction.name}`}
+          className="inline-flex size-8 items-center justify-center rounded-md text-grey-500 transition-colors hover:bg-beige-100 hover:text-grey-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-grey-900"
+        >
+          <MoreHorizontal className="size-4" aria-hidden="true" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        className="w-44 rounded-lg border-grey-100 bg-white p-space-100 shadow-lg"
+      >
+        <DropdownMenuItem
+          onSelect={() => onEdit(transaction)}
+          className="cursor-pointer rounded-md px-space-150 py-space-100 text-preset-4 text-grey-900 focus:bg-beige-100"
+        >
+          Edit Transaction
+        </DropdownMenuItem>
+        <DropdownMenuSeparator className="my-1 bg-grey-100" />
+        <DropdownMenuItem
+          onSelect={() => onDelete(transaction)}
+          className="cursor-pointer rounded-md px-space-150 py-space-100 text-preset-4 text-red focus:bg-red/10 focus:text-red"
+        >
+          Delete Transaction
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 }
 
 export function TransactionsTable({
   items,
   activeSearch,
   activeCategory,
+  onEdit,
+  onDelete,
 }: TransactionsTableProps) {
   const pathname = usePathname();
   const hasActiveFilters =
     activeSearch.trim().length > 0 ||
     activeCategory !== ALL_TRANSACTIONS_CATEGORY;
+  const showActions = Boolean(onEdit && onDelete);
 
   if (items.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center gap-space-200 rounded-lg border border-grey-100 bg-beige-100/50 px-space-300 py-space-500 text-center">
-        <p className="text-preset-3 text-grey-900">No matching transactions</p>
+        <p className="text-preset-3 text-grey-900">
+          {hasActiveFilters ? "No matching transactions" : "No transactions yet"}
+        </p>
         <p className="max-w-md text-preset-4 text-grey-500">
           {hasActiveFilters
             ? "No transactions match your current search or category filters. Try adjusting or clearing them."
-            : "Your transaction history is currently empty."}
+            : "Add your first income or expense transaction to start tracking your cash flow and budgets."}
         </p>
         {hasActiveFilters && (
           <Button
@@ -76,6 +133,11 @@ export function TransactionsTable({
               <TableHead className="h-auto py-space-150 pl-space-200 pr-0 text-right text-preset-5 font-normal text-grey-500">
                 Amount
               </TableHead>
+              {showActions ? (
+                <TableHead className="h-auto w-10 py-space-150 pl-space-100 pr-0 text-right text-preset-5 font-normal text-grey-500">
+                  <span className="sr-only">Actions</span>
+                </TableHead>
+              ) : null}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -100,12 +162,21 @@ export function TransactionsTable({
                 </TableCell>
                 <TableCell
                   className={cn(
-                    "py-space-200 pl-space-200 pr-0 text-right text-preset-4-bold",
+                    "py-space-200 pl-space-200 pr-0 text-right text-preset-4-bold tabular-nums",
                     tx.isCredit ? "text-green" : "text-grey-900",
                   )}
                 >
                   {tx.formattedAmount}
                 </TableCell>
+                {showActions && onEdit && onDelete ? (
+                  <TableCell className="py-space-200 pl-space-100 pr-0 text-right">
+                    <TransactionRowActions
+                      transaction={tx}
+                      onEdit={onEdit}
+                      onDelete={onDelete}
+                    />
+                  </TableCell>
+                ) : null}
               </TableRow>
             ))}
           </TableBody>
@@ -130,18 +201,27 @@ export function TransactionsTable({
                 </span>
               </div>
             </div>
-            <div className="flex shrink-0 flex-col items-end gap-0.5">
-              <span
-                className={cn(
-                  "text-preset-4-bold whitespace-nowrap",
-                  tx.isCredit ? "text-green" : "text-grey-900",
-                )}
-              >
-                {tx.formattedAmount}
-              </span>
-              <span className="text-preset-5 text-grey-500 whitespace-nowrap">
-                {tx.formattedDate}
-              </span>
+            <div className="flex shrink-0 items-center gap-space-100">
+              <div className="flex flex-col items-end gap-0.5">
+                <span
+                  className={cn(
+                    "text-preset-4-bold whitespace-nowrap tabular-nums",
+                    tx.isCredit ? "text-green" : "text-grey-900",
+                  )}
+                >
+                  {tx.formattedAmount}
+                </span>
+                <span className="text-preset-5 text-grey-500 whitespace-nowrap">
+                  {tx.formattedDate}
+                </span>
+              </div>
+              {showActions && onEdit && onDelete ? (
+                <TransactionRowActions
+                  transaction={tx}
+                  onEdit={onEdit}
+                  onDelete={onDelete}
+                />
+              ) : null}
             </div>
           </li>
         ))}
