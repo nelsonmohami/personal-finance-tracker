@@ -10,9 +10,34 @@ import {
 } from "@/shared/domain";
 import { getContainer } from "@/infrastructure/container";
 import {
+  PdfExtractionError,
+  type ParsePdfStatementResultDto,
+  type PdfExtractionErrorCode,
+} from "@/features/transactions/application";
+import {
+  importStatementPayloadSchema,
+  type ImportStatementPayloadValues,
+} from "../schemas/import-statement.schema";
+import {
   transactionFormSchema,
   type TransactionFormValues,
 } from "../schemas/transaction.schema";
+
+const MAX_PDF_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
+
+export interface ParsePdfActionResult {
+  readonly ok: boolean;
+  readonly data?: ParsePdfStatementResultDto;
+  readonly error?: string;
+  readonly errorCode?: PdfExtractionErrorCode;
+}
+
+export interface ImportStatementActionResult {
+  readonly ok: boolean;
+  readonly importedCount?: number;
+  readonly skippedCount?: number;
+  readonly error?: string;
+}
 
 export interface TransactionActionResult {
   readonly ok: boolean;
@@ -161,5 +186,99 @@ export async function deleteTransactionAction(
     return { ok: true };
   } catch (error) {
     return mapTransactionError(error, currency);
+  }
+}
+
+export async function parsePdfStatementAction(
+  formData: FormData,
+): Promise<ParsePdfActionResult> {
+  const container = getContainer();
+  await container.sessionService.requireSession();
+
+  const file = formData.get("file");
+  const passwordRaw = formData.get("password");
+  const password =
+    typeof passwordRaw === "string" && passwordRaw.trim().length > 0
+      ? passwordRaw
+      : undefined;
+
+  if (!(file instanceof File) || file.size === 0) {
+    return { ok: false, error: "Select a non-empty PDF statement file." };
+  }
+
+  if (file.size > MAX_PDF_FILE_BYTES) {
+    return { ok: false, error: "PDF file must be 10 MB or smaller." };
+  }
+
+  if (
+    !file.name.toLowerCase().endsWith(".pdf") &&
+    file.type !== "application/pdf"
+  ) {
+    return { ok: false, error: "Please upload a valid .pdf bank statement." };
+  }
+
+  try {
+    const buffer = await file.arrayBuffer();
+    const data = await container.parsePdfStatementUseCase.execute({
+      pdfBytes: new Uint8Array(buffer),
+      password,
+    });
+    return { ok: true, data };
+  } catch (error) {
+    if (error instanceof PdfExtractionError) {
+      return {
+        ok: false,
+        error: error.message,
+        errorCode: error.pdfCode,
+      };
+    }
+    if (error instanceof ValidationError) {
+      return { ok: false, error: error.message };
+    }
+    return {
+      ok: false,
+      error: "Could not parse this PDF statement. Please try again or export a CSV.",
+    };
+  }
+}
+
+export async function importTransactionsAction(
+  payload: ImportStatementPayloadValues,
+): Promise<ImportStatementActionResult> {
+  const parsed = importStatementPayloadSchema.safeParse(payload);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error:
+        parsed.error.issues[0]?.message ??
+        "Invalid import data. Please review your transactions.",
+    };
+  }
+
+  const container = getContainer();
+  const session = await container.sessionService.requireSession();
+
+  try {
+    const result = await container.importTransactionsUseCase.execute({
+      userId: session.userId,
+      source: parsed.data.source,
+      balanceMode: parsed.data.balanceMode,
+      statementBalanceCents: parsed.data.statementBalanceCents ?? null,
+      rows: parsed.data.rows,
+    });
+    revalidateFinancePaths();
+    return {
+      ok: true,
+      importedCount: result.importedCount,
+      skippedCount: result.skippedCount,
+    };
+  } catch (error) {
+    if (error instanceof ValidationError || error instanceof NotFoundError) {
+      return { ok: false, error: error.message };
+    }
+    return {
+      ok: false,
+      error: "Failed to import transactions. Please try again.",
+    };
   }
 }

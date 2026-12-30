@@ -6,6 +6,7 @@ import { Skeleton } from "@/shared/presentation/components/ui/skeleton";
 import { getContainer } from "@/infrastructure/container";
 import {
   AddTransactionButton,
+  ImportStatementButton,
   parseTransactionSearchParams,
   TransactionsLedgerView,
   type RawSearchParams,
@@ -79,7 +80,12 @@ async function TransactionsContent({
     <>
       <PageHeader
         title="Transactions"
-        action={<AddTransactionButton currencySymbol={currencySymbol} />}
+        action={
+          <div className="flex flex-wrap items-center gap-space-150">
+            <ImportStatementButton currencyCode={data.currencyCode} />
+            <AddTransactionButton currencySymbol={currencySymbol} />
+          </div>
+        }
       />
       <TransactionsLedgerView data={data} />
     </>

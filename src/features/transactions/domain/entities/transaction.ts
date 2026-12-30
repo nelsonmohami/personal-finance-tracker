@@ -4,6 +4,15 @@ import {
   ValidationError,
 } from "@/shared/domain";
 
+export const TRANSACTION_SOURCES = [
+  "manual",
+  "csv_import",
+  "pdf_import",
+  "bank_sync",
+] as const;
+
+export type TransactionSource = (typeof TRANSACTION_SOURCES)[number];
+
 export interface TransactionProps {
   readonly id: string;
   readonly userId: string;
@@ -13,6 +22,8 @@ export interface TransactionProps {
   readonly date: Date;
   readonly amount: Money;
   readonly recurring: boolean;
+  readonly source?: TransactionSource;
+  readonly externalId?: string | null;
   readonly createdAt: Date;
 }
 
@@ -51,6 +62,8 @@ export class Transaction {
   private readonly _date: Date;
   readonly amount: Money;
   readonly recurring: boolean;
+  readonly source: TransactionSource;
+  readonly externalId: string | null;
   private readonly _createdAt: Date;
 
   private constructor(props: TransactionProps) {
@@ -62,6 +75,9 @@ export class Transaction {
     this._date = assertValidDate(props.date, "date");
     this.amount = props.amount;
     this.recurring = Boolean(props.recurring);
+    this.source = props.source ?? "manual";
+    const trimmedExternalId = props.externalId?.trim() ?? "";
+    this.externalId = trimmedExternalId.length > 0 ? trimmedExternalId : null;
     this._createdAt = assertValidDate(props.createdAt, "createdAt");
     Object.freeze(this);
   }

@@ -109,6 +109,52 @@ export class DrizzleTransactionRepository implements TransactionRepository {
       });
   }
 
+  async saveMany(
+    items: readonly Transaction[],
+    tx?: TransactionContext,
+  ): Promise<void> {
+    if (items.length === 0) {
+      return;
+    }
+
+    const executor = resolveDbClient(this.db, tx);
+    const values = items.map(TransactionMapper.toPersistence);
+
+    await executor
+      .insert(transactions)
+      .values(values)
+      .onConflictDoNothing();
+  }
+
+  async findExistingExternalIds(
+    userId: string,
+    externalIds: readonly string[],
+    tx?: TransactionContext,
+  ): Promise<ReadonlySet<string>> {
+    if (externalIds.length === 0) {
+      return new Set();
+    }
+
+    const executor = resolveDbClient(this.db, tx);
+    const rows = await executor
+      .select({ externalId: transactions.externalId })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          inArray(transactions.externalId, [...externalIds]),
+        ),
+      );
+
+    const existing = new Set<string>();
+    for (const row of rows) {
+      if (row.externalId) {
+        existing.add(row.externalId);
+      }
+    }
+    return existing;
+  }
+
   async delete(
     id: string,
     userId: string,
