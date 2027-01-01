@@ -4,6 +4,7 @@ import { useState, useTransition, type ReactNode } from "react";
 import { LogOut, RotateCcw, ShieldAlert, Trash2 } from "lucide-react";
 import { PageHeader } from "@/shared/presentation/components/layout/page-header";
 import { useNavigationProgress } from "@/shared/presentation/components/layout/navigation-progress-bar";
+import { PageActionButton } from "@/shared/presentation/components/ui/page-action-button";
 import type { UserProfileDto } from "@/features/identity/application";
 import { logoutAction } from "../actions/auth.actions";
 import { CurrencyPreferenceCard } from "./currency-preference-card";
@@ -40,15 +41,13 @@ export function ProfileView({ profile, engagementCard }: ProfileViewProps) {
       <PageHeader
         title="Profile"
         action={
-          <button
-            type="button"
+          <PageActionButton
+            variant="outline"
+            icon={<LogOut className="size-4" />}
+            label={isSigningOut ? "Signing Out..." : "Sign Out"}
             disabled={isSigningOut}
             onClick={handleSignOut}
-            className="inline-flex h-[48px] items-center justify-center gap-space-150 rounded-lg border border-beige-500 bg-white px-space-250 text-preset-4-bold text-grey-900 transition-colors hover:border-grey-900 hover:bg-beige-100/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-grey-900 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <LogOut className="size-4" aria-hidden="true" />
-            <span>{isSigningOut ? "Signing Out..." : "Sign Out"}</span>
-          </button>
+          />
         }
       />
 

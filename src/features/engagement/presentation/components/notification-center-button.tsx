@@ -104,7 +104,7 @@ export function NotificationCenterButton({
       )}
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[90dvh] w-[calc(100vw-2rem)] overflow-y-auto rounded-xl bg-white p-space-300 sm:max-w-[560px] md:p-space-400">
+        <DialogContent>
           <DialogHeader className="gap-space-100 text-left">
             <DialogTitle className="text-preset-1 text-grey-900">
               Reminders &amp; Notifications

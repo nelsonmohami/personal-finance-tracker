@@ -1,9 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Plus } from "lucide-react";
 import type { ThemeColorHex } from "@/shared/domain";
 import { PageHeader } from "@/shared/presentation/components/layout/page-header";
 import { Button } from "@/shared/presentation/components/ui/button";
+import { PageActionButton } from "@/shared/presentation/components/ui/page-action-button";
 import type { PotDto, PotsListDto } from "@/features/pots/application";
 import { DeletePotDialog } from "./delete-pot-dialog";
 import { PotCard } from "./pot-card";
@@ -42,15 +44,13 @@ export function PotsView({ data, availableBalanceCents }: PotsViewProps) {
       <PageHeader
         title="Pots"
         action={
-          <Button
-            type="button"
+          <PageActionButton
+            icon={<Plus className="size-4" />}
+            label="Add New Pot"
             onClick={() =>
               setFormState({ open: true, mode: "create", pot: null })
             }
-            className="h-[53px] rounded-lg bg-grey-900 px-space-200 text-preset-4-bold text-white hover:bg-grey-500 focus-visible:ring-2 focus-visible:ring-grey-900 focus-visible:ring-offset-2"
-          >
-            + Add New Pot
-          </Button>
+          />
         }
       />
 
