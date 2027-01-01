@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  FinancialMonth,
   TRANSACTION_CATEGORIES,
   type TransactionCategoryValue,
 } from "@/shared/domain";
@@ -20,6 +21,7 @@ export interface ParsedTransactionQuery {
   readonly category: TransactionCategoryFilter;
   readonly sort: TransactionSortValue;
   readonly page: number;
+  readonly month?: string;
 }
 
 const VALID_CATEGORIES = new Set<string>(TRANSACTION_CATEGORIES);
@@ -67,6 +69,19 @@ const transactionQuerySchema = z.object({
       const parsed = Number.parseInt(value, 10);
       return Number.isSafeInteger(parsed) && parsed >= 1 ? parsed : 1;
     }),
+  month: z
+    .string()
+    .optional()
+    .transform((value): string | undefined => {
+      const trimmed = (value ?? "").trim();
+      if (trimmed.toLowerCase() === "all") {
+        return "all";
+      }
+      if (FinancialMonth.isValidKey(trimmed)) {
+        return trimmed;
+      }
+      return undefined;
+    }),
 });
 
 export function parseTransactionSearchParams(
@@ -77,6 +92,7 @@ export function parseTransactionSearchParams(
     category: pickFirst(raw.category),
     sort: pickFirst(raw.sort),
     page: pickFirst(raw.page),
+    month: pickFirst(raw.month),
   });
 }
 
@@ -87,6 +103,7 @@ export function buildTransactionsHref(
     readonly category?: TransactionCategoryFilter;
     readonly sort?: TransactionSortValue;
     readonly page?: number;
+    readonly month?: string;
   },
 ): string {
   const query = new URLSearchParams();
@@ -100,6 +117,9 @@ export function buildTransactionsHref(
   }
   if (params.sort && params.sort !== TransactionSort.DEFAULT_VALUE) {
     query.set("sort", params.sort);
+  }
+  if (params.month && params.month.trim().length > 0) {
+    query.set("month", params.month.trim());
   }
   if (params.page && params.page > 1) {
     query.set("page", String(params.page));

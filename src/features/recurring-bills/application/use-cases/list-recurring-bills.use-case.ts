@@ -1,5 +1,7 @@
 import {
   Currency,
+  DEFAULT_FINANCIAL_MONTH_START_DAY,
+  FinancialMonth,
   Money,
   ReferenceDatePolicy,
   ValidationError,
@@ -147,15 +149,32 @@ export class ListRecurringBillsUseCase {
       this.transactionRepository.findLatestTransactionDate(userId),
     ]);
 
+    const now = this.clock.now();
     const referenceDate = ReferenceDatePolicy.resolve(
       latestTransactionDate,
-      this.clock.now(),
+      now,
     );
 
-    const allBills = RecurringBillStatusPolicy.evaluate(
-      recurringTransactions,
-      referenceDate,
+    const useExplicitFinancialMonth =
+      input.financialMonthStartDay !== undefined || input.month !== undefined;
+    const startDay =
+      input.financialMonthStartDay ?? DEFAULT_FINANCIAL_MONTH_START_DAY;
+    const resolvedMonth = FinancialMonth.resolve(
+      input.month,
+      startDay,
+      useExplicitFinancialMonth ? now : referenceDate,
     );
+
+    const allBills = resolvedMonth.navigation.isCurrentMonth
+      ? RecurringBillStatusPolicy.evaluate(
+          recurringTransactions,
+          useExplicitFinancialMonth ? now : referenceDate,
+          startDay,
+        )
+      : RecurringBillStatusPolicy.evaluateHistoricalPeriod(
+          recurringTransactions,
+          resolvedMonth.selected,
+        );
 
     const summary = buildSummary(allBills, currency);
 
@@ -187,10 +206,14 @@ export class ListRecurringBillsUseCase {
       bills,
       summary,
       referenceDateIso: referenceDate.toISOString(),
+      monthNavigation: resolvedMonth.navigation,
       currencyCode: currency.code,
       appliedFilters: {
         search: trimmedSearch,
         sort: sort.value,
+        ...(!resolvedMonth.navigation.isCurrentMonth
+          ? { month: resolvedMonth.navigation.activeMonthKey }
+          : {}),
       },
     };
   }

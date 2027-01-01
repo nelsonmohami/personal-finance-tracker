@@ -16,6 +16,7 @@ export function toUserProfileDto(
     readonly email: { readonly value: string };
     readonly image: string | null;
     readonly currency: { readonly code: UserProfileDto["currency"] };
+    readonly financialMonthStartDay: number;
     readonly createdAt: Date;
   },
   demoEmail: string,
@@ -26,6 +27,7 @@ export function toUserProfileDto(
     email: user.email.value,
     image: user.image,
     currency: user.currency.code,
+    financialMonthStartDay: user.financialMonthStartDay,
     isDemoAccount: user.email.value.toLowerCase() === demoEmail.toLowerCase(),
     createdAtIso: user.createdAt.toISOString(),
     formattedMemberSince: MEMBER_SINCE_FORMATTER.format(user.createdAt),

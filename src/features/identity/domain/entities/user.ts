@@ -1,4 +1,9 @@
-import { Currency, ValidationError } from "@/shared/domain";
+import {
+  Currency,
+  DEFAULT_FINANCIAL_MONTH_START_DAY,
+  ValidationError,
+  assertValidFinancialMonthStartDay,
+} from "@/shared/domain";
 import type { Email } from "../value-objects/email";
 
 export const USER_MAX_NAME_LENGTH = 60;
@@ -9,6 +14,7 @@ export interface UserProps {
   readonly email: Email;
   readonly image?: string | null;
   readonly currency?: Currency;
+  readonly financialMonthStartDay?: number;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 }
@@ -65,6 +71,7 @@ export class User {
   private readonly _email: Email;
   private _image: string | null;
   private _currency: Currency;
+  private _financialMonthStartDay: number;
   private readonly _createdAt: Date;
   private _updatedAt: Date;
 
@@ -74,6 +81,9 @@ export class User {
     this._email = props.email;
     this._image = normalizeImage(props.image);
     this._currency = props.currency ?? Currency.default();
+    this._financialMonthStartDay = assertValidFinancialMonthStartDay(
+      props.financialMonthStartDay ?? DEFAULT_FINANCIAL_MONTH_START_DAY,
+    );
     this._createdAt = assertValidDate(props.createdAt, "createdAt");
     this._updatedAt = assertValidDate(props.updatedAt, "updatedAt");
   }
@@ -106,6 +116,10 @@ export class User {
     return this._currency;
   }
 
+  get financialMonthStartDay(): number {
+    return this._financialMonthStartDay;
+  }
+
   get createdAt(): Date {
     return new Date(this._createdAt.getTime());
   }
@@ -130,6 +144,16 @@ export class User {
   changeCurrency(currency: Currency, now: Date = new Date()): void {
     const nextUpdatedAt = assertValidDate(now, "updatedAt");
     this._currency = currency;
+    this._updatedAt = nextUpdatedAt;
+  }
+
+  changeFinancialMonthStartDay(
+    startDay: number,
+    now: Date = new Date(),
+  ): void {
+    const validStartDay = assertValidFinancialMonthStartDay(startDay);
+    const nextUpdatedAt = assertValidDate(now, "updatedAt");
+    this._financialMonthStartDay = validStartDay;
     this._updatedAt = nextUpdatedAt;
   }
 }

@@ -54,6 +54,7 @@ import {
   RegisterUserUseCase,
   ResetAccountDataUseCase,
   UpdateCurrencyPreferenceUseCase,
+  UpdateFinancialMonthStartDayUseCase,
   UpdateProfileUseCase,
   type AuthServicePort,
   type SessionServicePort,
@@ -111,6 +112,7 @@ export interface AppContainer {
   readonly loginDemoUseCase: LoginDemoUseCase;
   readonly logoutUserUseCase: LogoutUserUseCase;
   readonly updateCurrencyPreferenceUseCase: UpdateCurrencyPreferenceUseCase;
+  readonly updateFinancialMonthStartDayUseCase: UpdateFinancialMonthStartDayUseCase;
   readonly getUserProfileUseCase: GetUserProfileUseCase;
   readonly updateProfileUseCase: UpdateProfileUseCase;
   readonly changePasswordUseCase: ChangePasswordUseCase;
@@ -149,7 +151,7 @@ export function createContainer(
   const unitOfWork = overrides.unitOfWork ?? new DrizzleUnitOfWork(db);
   const clock = overrides.clock ?? new SystemClock();
   const userSeeder =
-    overrides.userSeeder ?? new DrizzleUserSeeder(db, unitOfWork);
+    overrides.userSeeder ?? new DrizzleUserSeeder(db, unitOfWork, clock);
 
   const accountBalanceRepository =
     overrides.accountBalanceRepository ??
@@ -166,7 +168,7 @@ export function createContainer(
     overrides.transactionRepository ?? new DrizzleTransactionRepository(db);
   const listTransactionsUseCase =
     overrides.listTransactionsUseCase ??
-    new ListTransactionsUseCase(transactionRepository);
+    new ListTransactionsUseCase(transactionRepository, clock);
   const createTransactionUseCase = new CreateTransactionUseCase(
     transactionRepository,
     accountBalanceRepository,
@@ -240,6 +242,7 @@ export function createContainer(
     listTransactionsUseCase,
     getBudgetsSummaryUseCase,
     listRecurringBillsUseCase,
+    transactionRepository,
   );
 
   const auth = overrides.auth ?? createBetterAuth(db);
@@ -270,6 +273,12 @@ export function createContainer(
     userRepository,
     clock,
   );
+  const updateFinancialMonthStartDayUseCase =
+    new UpdateFinancialMonthStartDayUseCase(
+      userRepository,
+      clock,
+      DEFAULT_DEMO_ACCOUNT.email,
+    );
   const getUserProfileUseCase = new GetUserProfileUseCase(
     userRepository,
     DEFAULT_DEMO_ACCOUNT.email,
@@ -336,6 +345,7 @@ export function createContainer(
     loginDemoUseCase,
     logoutUserUseCase,
     updateCurrencyPreferenceUseCase,
+    updateFinancialMonthStartDayUseCase,
     getUserProfileUseCase,
     updateProfileUseCase,
     changePasswordUseCase,

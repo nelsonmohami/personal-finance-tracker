@@ -212,6 +212,15 @@ export class InMemoryTransactionRepository implements TransactionRepository {
       if (query.category && !tx.category.equals(query.category)) {
         return false;
       }
+      if (query.dateRange) {
+        const ts = tx.date.getTime();
+        if (
+          ts < query.dateRange.start.getTime() ||
+          ts >= query.dateRange.endExclusive.getTime()
+        ) {
+          return false;
+        }
+      }
       if (query.search && !matchesSearch(tx, query.search, query.currency)) {
         return false;
       }
@@ -293,6 +302,27 @@ export class InMemoryTransactionRepository implements TransactionRepository {
 
     return this.items
       .filter((tx) => tx.userId === userId && allowed.has(tx.category.value))
+      .sort(compareByTieBreaker)
+      .map(cloneTransaction);
+  }
+
+  async findByUserIdAndDateRange(
+    userId: string,
+    start: Date,
+    endExclusive: Date,
+    _tx?: TransactionContext,
+  ): Promise<readonly Transaction[]> {
+    void _tx;
+    const startTs = start.getTime();
+    const endTs = endExclusive.getTime();
+
+    return this.items
+      .filter(
+        (tx) =>
+          tx.userId === userId &&
+          tx.date.getTime() >= startTs &&
+          tx.date.getTime() < endTs,
+      )
       .sort(compareByTieBreaker)
       .map(cloneTransaction);
   }

@@ -39,6 +39,7 @@ describe("UserMapper", () => {
       emailVerified: false,
       image: null,
       currency: "ZAR",
+      financialMonthStartDay: 1,
       createdAt,
       updatedAt,
     });
@@ -47,6 +48,7 @@ describe("UserMapper", () => {
     expect(user.name).toBe("Alex Mercer");
     expect(user.email.value).toBe("alex@example.com");
     expect(user.currency.code).toBe("ZAR");
+    expect(user.financialMonthStartDay).toBe(1);
     expect(user.createdAt.toISOString()).toBe(createdAt.toISOString());
     expect(user.updatedAt.toISOString()).toBe(updatedAt.toISOString());
   });

@@ -1,0 +1,2 @@
+ALTER TABLE "users" ADD COLUMN "financial_month_start_day" integer DEFAULT 1 NOT NULL;--> statement-breakpoint
+ALTER TABLE "users" ADD CONSTRAINT "users_financial_month_start_day_check" CHECK ("users"."financial_month_start_day" BETWEEN 1 AND 28);

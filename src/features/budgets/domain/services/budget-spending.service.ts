@@ -1,4 +1,8 @@
-import { Money, TransactionCategory } from "@/shared/domain";
+import {
+  FinancialMonth,
+  Money,
+  TransactionCategory,
+} from "@/shared/domain";
 import type { Budget } from "../entities/budget";
 
 export interface BudgetTransactionInput {
@@ -24,10 +28,12 @@ export class BudgetSpendingService {
   static summarize(
     budget: Budget,
     transactions: readonly BudgetTransactionInput[],
-    referenceDate: Date,
+    periodOrReferenceDate: Date | FinancialMonth,
   ): BudgetSpendingSummary {
-    const refYear = referenceDate.getUTCFullYear();
-    const refMonth = referenceDate.getUTCMonth();
+    const period =
+      periodOrReferenceDate instanceof FinancialMonth
+        ? periodOrReferenceDate
+        : FinancialMonth.fromDate(periodOrReferenceDate, 1);
 
     const categoryTransactions = transactions.filter((tx) =>
       tx.category.equals(budget.category),
@@ -35,11 +41,7 @@ export class BudgetSpendingService {
 
     let spent = Money.zero();
     for (const tx of categoryTransactions) {
-      if (
-        tx.amount.isNegative() &&
-        tx.date.getUTCFullYear() === refYear &&
-        tx.date.getUTCMonth() === refMonth
-      ) {
+      if (tx.amount.isNegative() && period.contains(tx.date)) {
         spent = spent.add(tx.amount.abs());
       }
     }

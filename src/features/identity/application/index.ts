@@ -10,6 +10,7 @@ export {
   AVATAR_PRESETS,
   type ChangePasswordInput,
   type DeleteAccountInput,
+  type UpdateFinancialMonthStartDayInput,
   type UpdateProfileInput,
   type UserProfileDto,
 } from "./dtos/profile.dto";
@@ -39,4 +40,5 @@ export {
   type ResetAccountDataInput,
 } from "./use-cases/reset-account-data.use-case";
 export { UpdateCurrencyPreferenceUseCase } from "./use-cases/update-currency-preference.use-case";
+export { UpdateFinancialMonthStartDayUseCase } from "./use-cases/update-financial-month-start-day.use-case";
 export { UpdateProfileUseCase } from "./use-cases/update-profile.use-case";

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Currency } from "@/shared/domain";
+import { MonthSelector } from "@/shared/presentation/components/layout/month-selector";
 import type {
   TransactionDto,
   TransactionListDto,
@@ -30,10 +31,30 @@ export function TransactionsLedgerView({ data }: TransactionsLedgerViewProps) {
         aria-label="Transactions ledger"
         className="flex flex-col gap-space-300 rounded-xl bg-white p-space-200 md:p-space-300 lg:p-space-400"
       >
+        {data.monthNavigation ? (
+          <div className="flex flex-wrap items-center justify-between gap-space-150 border-b border-grey-100 pb-space-200">
+            <MonthSelector
+              activeMonthKey={data.monthNavigation.activeMonthKey}
+              activeMonthLabel={data.monthNavigation.activeMonthLabel}
+              previousMonthKey={data.monthNavigation.previousMonthKey}
+              nextMonthKey={data.monthNavigation.nextMonthKey}
+              currentMonthKey={data.monthNavigation.currentMonthKey}
+              isCurrentMonth={data.monthNavigation.isCurrentMonth}
+              allowAllTime
+              isAllTime={data.monthNavigation.isAllTime}
+            />
+            <p className="text-preset-4 text-grey-500">
+              {data.pagination.totalItems}{" "}
+              {data.pagination.totalItems === 1 ? "transaction" : "transactions"}
+            </p>
+          </div>
+        ) : null}
+
         <TransactionsFilterBar
           search={data.appliedFilters.search}
           category={data.appliedFilters.category}
           sort={data.appliedFilters.sort}
+          month={data.appliedFilters.month}
         />
 
         <TransactionsTable
@@ -49,6 +70,7 @@ export function TransactionsLedgerView({ data }: TransactionsLedgerViewProps) {
           search={data.appliedFilters.search}
           category={data.appliedFilters.category}
           sort={data.appliedFilters.sort}
+          month={data.appliedFilters.month}
         />
       </section>
 

@@ -1,4 +1,10 @@
-import { Currency, Money, ReferenceDatePolicy } from "@/shared/domain";
+import {
+  Currency,
+  DEFAULT_FINANCIAL_MONTH_START_DAY,
+  FinancialMonth,
+  Money,
+  ReferenceDatePolicy,
+} from "@/shared/domain";
 import type { Clock } from "@/shared/application/ports";
 import type { TransactionRepository } from "@/features/transactions/domain";
 import {
@@ -55,9 +61,20 @@ export class GetBudgetsSummaryUseCase {
       this.transactionRepository.findLatestTransactionDate(input.userId),
     ]);
 
+    const now = this.clock.now();
     const referenceDate = ReferenceDatePolicy.resolve(
       latestTransactionDate,
-      this.clock.now(),
+      now,
+    );
+
+    const useExplicitFinancialMonth =
+      input.financialMonthStartDay !== undefined || input.month !== undefined;
+    const startDay =
+      input.financialMonthStartDay ?? DEFAULT_FINANCIAL_MONTH_START_DAY;
+    const resolvedMonth = FinancialMonth.resolve(
+      input.month,
+      startDay,
+      useExplicitFinancialMonth ? now : referenceDate,
     );
 
     if (budgets.length === 0) {
@@ -69,6 +86,7 @@ export class GetBudgetsSummaryUseCase {
         totalLimitCents: 0,
         formattedTotalLimit: zero.format(currency),
         referenceDateIso: referenceDate.toISOString(),
+        monthNavigation: resolvedMonth.navigation,
         currencyCode: currency.code,
         currencySymbol: currency.symbol,
       };
@@ -100,7 +118,7 @@ export class GetBudgetsSummaryUseCase {
       const spending = BudgetSpendingService.summarize(
         budget,
         txInputs,
-        referenceDate,
+        resolvedMonth.selected,
       );
 
       totalSpent = totalSpent.add(spending.spent);
@@ -126,6 +144,7 @@ export class GetBudgetsSummaryUseCase {
       totalLimitCents: totalLimit.cents,
       formattedTotalLimit: totalLimit.format(currency),
       referenceDateIso: referenceDate.toISOString(),
+      monthNavigation: resolvedMonth.navigation,
       currencyCode: currency.code,
       currencySymbol: currency.symbol,
     };

@@ -64,22 +64,39 @@ function BudgetsSkeleton() {
   );
 }
 
-async function BudgetsContent() {
+interface BudgetsPageProps {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+function pickFirst(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+async function BudgetsContent({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const container = getContainer();
-  const session = await container.sessionService.requireSession();
+  const [session, resolvedSearchParams] = await Promise.all([
+    container.sessionService.requireSession(),
+    searchParams,
+  ]);
 
   const data = await container.getBudgetsSummaryUseCase.execute({
     userId: session.userId,
     currencyCode: session.currency,
+    month: pickFirst(resolvedSearchParams.month),
+    financialMonthStartDay: session.financialMonthStartDay,
   });
 
   return <BudgetsView data={data} />;
 }
 
-export default function BudgetsPage() {
+export default function BudgetsPage({ searchParams }: BudgetsPageProps) {
   return (
     <Suspense fallback={<BudgetsSkeleton />}>
-      <BudgetsContent />
+      <BudgetsContent searchParams={searchParams} />
     </Suspense>
   );
 }

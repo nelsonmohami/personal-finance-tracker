@@ -8,6 +8,7 @@ import type { UserProfileDto } from "@/features/identity/application";
 import { logoutAction } from "../actions/auth.actions";
 import { CurrencyPreferenceCard } from "./currency-preference-card";
 import { DeleteAccountDialog } from "./delete-account-dialog";
+import { FinancialMonthCard } from "./financial-month-card";
 import { ProfileDetailsCard } from "./profile-details-card";
 import { ResetAccountDataDialog } from "./reset-account-data-dialog";
 import { SecurityCard } from "./security-card";
@@ -55,6 +56,7 @@ export function ProfileView({ profile }: ProfileViewProps) {
           <div className="flex flex-col gap-space-300">
             <ProfileDetailsCard profile={profile} />
             <CurrencyPreferenceCard profile={profile} />
+            <FinancialMonthCard profile={profile} />
           </div>
 
           <div className="flex flex-col gap-space-300">

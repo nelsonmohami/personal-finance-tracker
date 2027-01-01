@@ -14,6 +14,7 @@ function cloneUser(user: User): User {
     email: Email.create(user.email.value),
     image: user.image,
     currency: user.currency,
+    financialMonthStartDay: user.financialMonthStartDay,
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
   });
@@ -68,6 +69,21 @@ export class InMemoryUserRepository implements UserRepository {
       throw new NotFoundError("User not found.", { userId });
     }
     found.changeCurrency(currency, updatedAt);
+    return cloneUser(found);
+  }
+
+  async updateFinancialMonthStartDay(
+    userId: string,
+    financialMonthStartDay: number,
+    updatedAt: Date,
+    _tx?: TransactionContext,
+  ): Promise<User> {
+    void _tx;
+    const found = this.usersById.get(userId);
+    if (!found) {
+      throw new NotFoundError("User not found.", { userId });
+    }
+    found.changeFinancialMonthStartDay(financialMonthStartDay, updatedAt);
     return cloneUser(found);
   }
 

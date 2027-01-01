@@ -4,7 +4,9 @@ import {
   count,
   desc,
   eq,
+  gte,
   inArray,
+  lt,
   max,
   or,
   sql,
@@ -179,6 +181,11 @@ export class DrizzleTransactionRepository implements TransactionRepository {
       conditions.push(eq(transactions.category, query.category.value));
     }
 
+    if (query.dateRange) {
+      conditions.push(gte(transactions.date, query.dateRange.start));
+      conditions.push(lt(transactions.date, query.dateRange.endExclusive));
+    }
+
     const trimmedSearch = query.search?.trim();
     if (trimmedSearch && trimmedSearch.length > 0) {
       const pattern = `%${escapeLikePattern(trimmedSearch)}%`;
@@ -310,6 +317,29 @@ export class DrizzleTransactionRepository implements TransactionRepository {
         and(
           eq(transactions.userId, userId),
           inArray(transactions.category, categoryValues),
+        ),
+      )
+      .orderBy(desc(transactions.date), asc(transactions.id));
+
+    return rows.map(TransactionMapper.toDomain);
+  }
+
+  async findByUserIdAndDateRange(
+    userId: string,
+    start: Date,
+    endExclusive: Date,
+    tx?: TransactionContext,
+  ): Promise<readonly Transaction[]> {
+    const executor = resolveDbClient(this.db, tx);
+
+    const rows = await executor
+      .select()
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          gte(transactions.date, start),
+          lt(transactions.date, endExclusive),
         ),
       )
       .orderBy(desc(transactions.date), asc(transactions.id));

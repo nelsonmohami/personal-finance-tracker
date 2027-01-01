@@ -75,6 +75,31 @@ export class DrizzleUserRepository implements UserRepository {
     return UserMapper.toDomain(updated);
   }
 
+  async updateFinancialMonthStartDay(
+    userId: string,
+    financialMonthStartDay: number,
+    updatedAt: Date,
+    tx?: TransactionContext,
+  ): Promise<User> {
+    const executor = resolveDbClient(this.db, tx);
+
+    const rows = await executor
+      .update(users)
+      .set({
+        financialMonthStartDay,
+        updatedAt,
+      })
+      .where(eq(users.id, userId))
+      .returning();
+
+    const updated = rows[0];
+    if (!updated) {
+      throw new NotFoundError("User account not found.", { userId });
+    }
+
+    return UserMapper.toDomain(updated);
+  }
+
   async updateProfile(
     userId: string,
     data: UpdateUserProfileData,

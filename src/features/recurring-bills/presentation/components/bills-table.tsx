@@ -41,6 +41,7 @@ export interface BillsTableProps {
   readonly bills: readonly RecurringBillDto[];
   readonly search: string;
   readonly sort: RecurringBillSortValue;
+  readonly month?: string;
   readonly totalBillsCount: number;
 }
 
@@ -70,6 +71,7 @@ export function BillsTable({
   bills,
   search,
   sort,
+  month,
   totalBillsCount,
 }: BillsTableProps) {
   const router = useRouter();
@@ -104,6 +106,7 @@ export function BillsTable({
     const href = buildRecurringBillsHref(pathname, {
       search: next.search ?? searchDraft,
       sort: next.sort ?? sort,
+      month,
     });
     const currentHref = `${window.location.pathname}${window.location.search}`;
     if (href !== currentHref) {

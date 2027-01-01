@@ -71,6 +71,8 @@ async function TransactionsContent({
     category: query.category,
     sort: query.sort,
     page: query.page,
+    month: query.month,
+    financialMonthStartDay: session.financialMonthStartDay,
     currencyCode: session.currency,
   });
 

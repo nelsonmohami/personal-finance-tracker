@@ -22,9 +22,15 @@ export interface UserProfileDto {
   readonly email: string;
   readonly image: string | null;
   readonly currency: CurrencyCode;
+  readonly financialMonthStartDay: number;
   readonly isDemoAccount: boolean;
   readonly createdAtIso: string;
   readonly formattedMemberSince: string;
+}
+
+export interface UpdateFinancialMonthStartDayInput {
+  readonly userId: string;
+  readonly financialMonthStartDay: number;
 }
 
 export interface UpdateProfileInput {
