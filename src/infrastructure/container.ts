@@ -46,6 +46,13 @@ import type { BudgetRepository } from "@/features/budgets/domain";
 import { DrizzleBudgetRepository } from "@/features/budgets/infrastructure";
 import { GetDashboardOverviewUseCase } from "@/features/overview/application";
 import {
+  GetEngagementSummaryUseCase,
+  UpdateEngagementPreferencesUseCase,
+  UpdateOnboardingStatusUseCase,
+} from "@/features/engagement/application";
+import type { EngagementPreferencesRepository } from "@/features/engagement/domain";
+import { DrizzleEngagementPreferencesRepository } from "@/features/engagement/infrastructure";
+import {
   ChangePasswordUseCase,
   DeleteAccountUseCase,
   GetUserProfileUseCase,
@@ -104,6 +111,10 @@ export interface AppContainer {
   readonly deleteBudgetUseCase: DeleteBudgetUseCase;
   readonly getBudgetsSummaryUseCase: GetBudgetsSummaryUseCase;
   readonly getDashboardOverviewUseCase: GetDashboardOverviewUseCase;
+  readonly engagementPreferencesRepository: EngagementPreferencesRepository;
+  readonly getEngagementSummaryUseCase: GetEngagementSummaryUseCase;
+  readonly updateEngagementPreferencesUseCase: UpdateEngagementPreferencesUseCase;
+  readonly updateOnboardingStatusUseCase: UpdateOnboardingStatusUseCase;
   readonly auth: BetterAuthInstance;
   readonly authRouteHandlers: AuthRouteHandlers;
   readonly userRepository: UserRepository;
@@ -134,6 +145,7 @@ export interface CreateContainerOverrides {
   readonly listRecurringBillsUseCase?: ListRecurringBillsUseCase;
   readonly potRepository?: PotRepository;
   readonly budgetRepository?: BudgetRepository;
+  readonly engagementPreferencesRepository?: EngagementPreferencesRepository;
   readonly auth?: BetterAuthInstance;
   readonly userRepository?: UserRepository;
   readonly authService?: AuthServicePort;
@@ -256,6 +268,26 @@ export function createContainer(
     transactionRepository,
   );
 
+  const engagementPreferencesRepository =
+    overrides.engagementPreferencesRepository ??
+    new DrizzleEngagementPreferencesRepository(db);
+  const getEngagementSummaryUseCase = new GetEngagementSummaryUseCase(
+    engagementPreferencesRepository,
+    transactionRepository,
+    budgetRepository,
+    potRepository,
+    clock,
+  );
+  const updateEngagementPreferencesUseCase =
+    new UpdateEngagementPreferencesUseCase(
+      engagementPreferencesRepository,
+      clock,
+    );
+  const updateOnboardingStatusUseCase = new UpdateOnboardingStatusUseCase(
+    engagementPreferencesRepository,
+    clock,
+  );
+
   const auth = overrides.auth ?? createBetterAuth(db);
   const authRouteHandlers = toNextJsHandler(auth);
   const betterAuthAdapter = new BetterAuthAdapter(auth);
@@ -347,6 +379,10 @@ export function createContainer(
     deleteBudgetUseCase,
     getBudgetsSummaryUseCase,
     getDashboardOverviewUseCase,
+    engagementPreferencesRepository,
+    getEngagementSummaryUseCase,
+    updateEngagementPreferencesUseCase,
+    updateOnboardingStatusUseCase,
     auth,
     authRouteHandlers,
     userRepository,

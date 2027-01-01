@@ -16,6 +16,7 @@ import {
   pots,
   sessions,
   transactions,
+  userEngagementPreferences,
   users,
 } from "@/infrastructure/db/schema";
 import {
@@ -351,8 +352,26 @@ describe.skipIf(shouldSkip)("database-infrastructure PostgreSQL integration", ()
       providerId: "credential",
       password: "hashed-password",
     });
+    await db.insert(userEngagementPreferences).values({
+      userId: user.id,
+      onboardingStatus: "completed",
+    });
+
+    await expect(
+      db.insert(userEngagementPreferences).values({
+        userId: (await createTestUser()).id,
+        onboardingStatus: "invalid_status",
+      }),
+    ).rejects.toSatisfy((err) => getPgErrorCode(err) === "23514");
 
     await db.delete(users).where(eq(users.id, user.id));
+
+    expect(
+      await db
+        .select()
+        .from(userEngagementPreferences)
+        .where(eq(userEngagementPreferences.userId, user.id)),
+    ).toHaveLength(0);
 
     expect(
       await db.select().from(sessions).where(eq(sessions.userId, user.id)),

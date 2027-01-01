@@ -1,14 +1,27 @@
 import { relations } from "drizzle-orm";
 import { accounts, sessions, users, verifications } from "./auth";
-import { accountBalances, budgets, pots, transactions } from "./finance";
+import {
+  accountBalances,
+  budgets,
+  pots,
+  transactions,
+  userEngagementPreferences,
+} from "./finance";
 
 export { accounts, sessions, users, verifications } from "./auth";
-export { accountBalances, budgets, pots, transactions } from "./finance";
+export {
+  accountBalances,
+  budgets,
+  pots,
+  transactions,
+  userEngagementPreferences,
+} from "./finance";
 
 export const usersRelations = relations(users, ({ one, many }) => ({
   sessions: many(sessions),
   accounts: many(accounts),
   accountBalance: one(accountBalances),
+  engagementPreferences: one(userEngagementPreferences),
   transactions: many(transactions),
   budgets: many(budgets),
   pots: many(pots),
@@ -59,6 +72,16 @@ export const potsRelations = relations(pots, ({ one }) => ({
   }),
 }));
 
+export const userEngagementPreferencesRelations = relations(
+  userEngagementPreferences,
+  ({ one }) => ({
+    user: one(users, {
+      fields: [userEngagementPreferences.userId],
+      references: [users.id],
+    }),
+  }),
+);
+
 export const schema = {
   users,
   sessions,
@@ -68,6 +91,7 @@ export const schema = {
   transactions,
   budgets,
   pots,
+  userEngagementPreferences,
   usersRelations,
   sessionsRelations,
   accountsRelations,
@@ -75,4 +99,5 @@ export const schema = {
   transactionsRelations,
   budgetsRelations,
   potsRelations,
+  userEngagementPreferencesRelations,
 };

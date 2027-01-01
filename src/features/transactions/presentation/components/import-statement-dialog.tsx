@@ -1261,7 +1261,7 @@ export function ImportStatementDialog({
 }: ImportStatementDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] w-[calc(100vw-2rem)] overflow-y-auto rounded-xl bg-white p-space-250 sm:max-w-[720px] md:p-space-400">
+      <DialogContent className="sm:max-w-[720px]">
         <DialogHeader className="gap-space-150 text-left">
           <DialogTitle className="text-preset-1 text-grey-900">
             Import Bank Statement

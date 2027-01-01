@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { Plus } from "lucide-react";
+import { PageActionButton } from "@/shared/presentation/components/ui/page-action-button";
 import { TransactionFormDialog } from "./transaction-form-dialog";
 
 export interface AddTransactionButtonProps {
@@ -10,19 +12,17 @@ export interface AddTransactionButtonProps {
 
 export function AddTransactionButton({
   currencySymbol,
-  label = "+ Add Transaction",
+  label = "Add Transaction",
 }: AddTransactionButtonProps) {
   const [open, setOpen] = useState(false);
 
   return (
     <>
-      <button
-        type="button"
+      <PageActionButton
+        icon={<Plus className="size-4" />}
+        label={label}
         onClick={() => setOpen(true)}
-        className="inline-flex h-[53px] shrink-0 items-center justify-center rounded-lg bg-grey-900 px-space-200 text-preset-4-bold text-white transition-colors hover:bg-grey-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-grey-900 focus-visible:ring-offset-2"
-      >
-        {label}
-      </button>
+      />
 
       <TransactionFormDialog
         open={open}

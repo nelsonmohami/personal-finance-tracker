@@ -164,6 +164,29 @@ const eslintConfig = defineConfig([
               },
             },
             {
+              from: {
+                element: {
+                  type: "feature-application",
+                  captured: { feature: "engagement" },
+                },
+              },
+              allow: {
+                to: {
+                  element: {
+                    type: "feature-domain",
+                    captured: {
+                      feature: [
+                        "transactions",
+                        "budgets",
+                        "pots",
+                        "recurring-bills",
+                      ],
+                    },
+                  },
+                },
+              },
+            },
+            {
               from: { element: { type: "feature-application", captured: { feature: "overview" } } },
               allow: {
                 to: { element: { type: ["feature-domain", "feature-application"] } },

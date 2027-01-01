@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/shared/presentation/components/layout/page-header";
 import { Skeleton } from "@/shared/presentation/components/ui/skeleton";
 import { getContainer } from "@/infrastructure/container";
+import { EngagementSettingsCard } from "@/features/engagement/presentation";
 import { ProfileView } from "@/features/identity/presentation";
 
 export const metadata: Metadata = {
@@ -34,9 +35,23 @@ function ProfileSkeleton() {
 async function ProfileContent() {
   const container = getContainer();
   const session = await container.sessionService.requireSession();
-  const profile = await container.getUserProfileUseCase.execute(session.userId);
+  const [profile, engagement] = await Promise.all([
+    container.getUserProfileUseCase.execute(session.userId),
+    container.getEngagementSummaryUseCase.execute({
+      userId: session.userId,
+      currencyCode: session.currency,
+      financialMonthStartDay: session.financialMonthStartDay,
+    }),
+  ]);
 
-  return <ProfileView profile={profile} />;
+  return (
+    <ProfileView
+      profile={profile}
+      engagementCard={
+        <EngagementSettingsCard preferences={engagement.preferences} />
+      }
+    />
+  );
 }
 
 export default function ProfilePage() {
