@@ -2,7 +2,7 @@ import { Suspense, type ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { Sidebar } from "@/shared/presentation/components/layout/sidebar";
 import { BottomNav } from "@/shared/presentation/components/layout/bottom-nav";
-import { MobileAlertsProvider } from "@/shared/presentation/components/layout/mobile-alerts-context";
+import { MobileTopBar } from "@/shared/presentation/components/layout/mobile-top-bar";
 import {
   NavigationProgressBar,
   NavigationProgressProvider,
@@ -44,22 +44,25 @@ async function AuthenticatedDashboardShell({
           }
         />
         <div className="relative flex min-w-0 flex-1 flex-col lg:-ml-5">
+          <MobileTopBar
+            user={navUser}
+            alertsSlot={
+              <div data-tour="notifications">
+                <NotificationCenterButton
+                  summary={engagement}
+                  variant="topbar"
+                />
+              </div>
+            }
+          />
           <NavigationProgressBar />
           <main className="flex-1 min-w-0 px-space-200 pt-space-300 pb-[76px] md:px-space-300 md:pt-space-400 md:pb-[106px] lg:ml-5 lg:px-space-500 lg:pb-space-400">
-            <MobileAlertsProvider
-              slot={
-                <div data-tour="notifications">
-                  <NotificationCenterButton summary={engagement} />
-                </div>
-              }
-            >
-              <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-space-400">
-                {children}
-              </div>
-            </MobileAlertsProvider>
+            <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-space-400">
+              {children}
+            </div>
           </main>
         </div>
-        <BottomNav user={navUser} />
+        <BottomNav />
       </div>
     </NavigationProgressProvider>
   );

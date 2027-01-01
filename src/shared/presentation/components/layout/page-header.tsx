@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { cn } from "@/shared/presentation/lib/utils";
-import { MobileAlertsHeaderSlot } from "./mobile-alerts-context";
 
 interface PageHeaderProps {
   title: string;
@@ -16,10 +15,7 @@ export function PageHeader({ title, action, className }: PageHeaderProps) {
         className,
       )}
     >
-      <div className="flex items-center justify-between gap-space-150 sm:justify-start">
-        <h1 className="text-preset-1 text-grey-900">{title}</h1>
-        <MobileAlertsHeaderSlot />
-      </div>
+      <h1 className="text-preset-1 text-grey-900">{title}</h1>
       {action ? (
         <div className="min-w-0 sm:shrink-0">{action}</div>
       ) : null}

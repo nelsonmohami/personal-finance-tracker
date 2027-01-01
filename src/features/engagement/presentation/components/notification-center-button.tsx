@@ -25,7 +25,7 @@ import type { EngagementSummaryDto } from "@/features/engagement/application";
 
 export interface NotificationCenterButtonProps {
   readonly summary: EngagementSummaryDto;
-  readonly variant?: "default" | "sidebar";
+  readonly variant?: "default" | "sidebar" | "topbar";
 }
 
 export function NotificationCenterButton({
@@ -66,6 +66,21 @@ export function NotificationCenterButton({
           </span>
           {badgeCount > 0 ? (
             <span className="ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-red px-1.5 py-0.5 text-[11px] font-bold leading-none text-white group-data-[minimized=true]/sidebar:hidden">
+              {badgeCount}
+            </span>
+          ) : null}
+        </button>
+      ) : variant === "topbar" ? (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          title={badgeCount > 0 ? `Alerts (${badgeCount} active)` : "Alerts"}
+          aria-label={ariaLabel}
+          className="relative inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-sidebar-foreground transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+        >
+          <Bell className="size-5" aria-hidden="true" />
+          {badgeCount > 0 ? (
+            <span className="absolute top-1 right-1 inline-flex min-w-4 items-center justify-center rounded-full bg-red px-1 py-0.5 text-[10px] font-bold leading-none text-white">
               {badgeCount}
             </span>
           ) : null}
