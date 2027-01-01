@@ -66,6 +66,10 @@ function compareByTieBreaker(a: Transaction, b: Transaction): number {
   if (dateDiff !== 0) {
     return dateDiff;
   }
+  const createdDiff = b.createdAt.getTime() - a.createdAt.getTime();
+  if (createdDiff !== 0) {
+    return createdDiff;
+  }
   return a.id.localeCompare(b.id);
 }
 
@@ -77,11 +81,19 @@ function compareTransactions(
   switch (sort.value) {
     case "latest": {
       const diff = b.date.getTime() - a.date.getTime();
-      return diff !== 0 ? diff : a.id.localeCompare(b.id);
+      if (diff !== 0) {
+        return diff;
+      }
+      const createdDiff = b.createdAt.getTime() - a.createdAt.getTime();
+      return createdDiff !== 0 ? createdDiff : a.id.localeCompare(b.id);
     }
     case "oldest": {
       const diff = a.date.getTime() - b.date.getTime();
-      return diff !== 0 ? diff : a.id.localeCompare(b.id);
+      if (diff !== 0) {
+        return diff;
+      }
+      const createdDiff = a.createdAt.getTime() - b.createdAt.getTime();
+      return createdDiff !== 0 ? createdDiff : a.id.localeCompare(b.id);
     }
     case "atoz": {
       const diff = a.name.localeCompare(b.name, undefined, {

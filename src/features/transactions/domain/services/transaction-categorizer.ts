@@ -270,3 +270,51 @@ export function categorizeTransactionDescription(
 
   return "General";
 }
+
+export interface PotMatchCandidate {
+  readonly id: string;
+  readonly name: string;
+}
+
+export interface StatementPotMatchResult {
+  readonly isPotCandidate: boolean;
+  readonly matchedPotId: string | null;
+}
+
+const POT_TRANSFER_KEYWORDS: readonly string[] = Object.freeze([
+  "savings pot",
+  "pot transfer",
+  "transfer to pot",
+  "savings transfer",
+  "goal savings",
+  "pocket transfer",
+]);
+
+export function matchStatementRowToPot(
+  description: string,
+  pots: readonly PotMatchCandidate[],
+): StatementPotMatchResult {
+  const normalized = ` ${description.trim().toLowerCase()} `;
+  if (normalized.trim().length === 0) {
+    return { isPotCandidate: false, matchedPotId: null };
+  }
+
+  // Prefer longest matching pot name first so specific names win over shorter ones
+  const sortedPots = [...pots].sort(
+    (a, b) => b.name.trim().length - a.name.trim().length,
+  );
+  for (const pot of sortedPots) {
+    const potName = pot.name.trim().toLowerCase();
+    if (potName.length >= 3 && normalized.includes(potName)) {
+      return { isPotCandidate: true, matchedPotId: pot.id };
+    }
+  }
+
+  for (const keyword of POT_TRANSFER_KEYWORDS) {
+    if (normalized.includes(keyword)) {
+      return { isPotCandidate: true, matchedPotId: null };
+    }
+  }
+
+  return { isPotCandidate: false, matchedPotId: null };
+}

@@ -26,7 +26,12 @@ export {
   type CsvAmountMode,
   type DetectedCsvColumns,
 } from "./services/csv-column-detector";
-export { categorizeTransactionDescription } from "./services/transaction-categorizer";
+export {
+  categorizeTransactionDescription,
+  matchStatementRowToPot,
+  type PotMatchCandidate,
+  type StatementPotMatchResult,
+} from "./services/transaction-categorizer";
 export {
   parsePdfStatementLines,
   type ParsedStatementRow,

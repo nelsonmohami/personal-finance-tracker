@@ -36,14 +36,23 @@ function escapeLikePattern(raw: string): string {
 function buildOrderBy(sort: TransactionSort): SQL[] {
   switch (sort.value) {
     case "latest":
-      return [desc(transactions.date), asc(transactions.id)];
+      return [
+        desc(transactions.date),
+        desc(transactions.createdAt),
+        asc(transactions.id),
+      ];
     case "oldest":
-      return [asc(transactions.date), asc(transactions.id)];
+      return [
+        asc(transactions.date),
+        asc(transactions.createdAt),
+        asc(transactions.id),
+      ];
     case "atoz":
       return [
         asc(sql`lower(${transactions.name})`),
         asc(transactions.name),
         desc(transactions.date),
+        desc(transactions.createdAt),
         asc(transactions.id),
       ];
     case "ztoa":
@@ -51,18 +60,21 @@ function buildOrderBy(sort: TransactionSort): SQL[] {
         desc(sql`lower(${transactions.name})`),
         desc(transactions.name),
         desc(transactions.date),
+        desc(transactions.createdAt),
         asc(transactions.id),
       ];
     case "highest":
       return [
         desc(transactions.amountCents),
         desc(transactions.date),
+        desc(transactions.createdAt),
         asc(transactions.id),
       ];
     case "lowest":
       return [
         asc(transactions.amountCents),
         desc(transactions.date),
+        desc(transactions.createdAt),
         asc(transactions.id),
       ];
   }
@@ -274,7 +286,11 @@ export class DrizzleTransactionRepository implements TransactionRepository {
       .where(
         and(eq(transactions.userId, userId), eq(transactions.recurring, true)),
       )
-      .orderBy(desc(transactions.date), asc(transactions.id));
+      .orderBy(
+        desc(transactions.date),
+        desc(transactions.createdAt),
+        asc(transactions.id),
+      );
 
     return rows.map(TransactionMapper.toDomain);
   }
@@ -319,7 +335,11 @@ export class DrizzleTransactionRepository implements TransactionRepository {
           inArray(transactions.category, categoryValues),
         ),
       )
-      .orderBy(desc(transactions.date), asc(transactions.id));
+      .orderBy(
+        desc(transactions.date),
+        desc(transactions.createdAt),
+        asc(transactions.id),
+      );
 
     return rows.map(TransactionMapper.toDomain);
   }
@@ -342,7 +362,11 @@ export class DrizzleTransactionRepository implements TransactionRepository {
           lt(transactions.date, endExclusive),
         ),
       )
-      .orderBy(desc(transactions.date), asc(transactions.id));
+      .orderBy(
+        desc(transactions.date),
+        desc(transactions.createdAt),
+        asc(transactions.id),
+      );
 
     return rows.map(TransactionMapper.toDomain);
   }

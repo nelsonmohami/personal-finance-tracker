@@ -1,0 +1,4 @@
+ALTER TABLE "budgets" DROP CONSTRAINT "budgets_category_check";--> statement-breakpoint
+ALTER TABLE "transactions" DROP CONSTRAINT "transactions_category_check";--> statement-breakpoint
+ALTER TABLE "budgets" ADD CONSTRAINT "budgets_category_check" CHECK ("budgets"."category" IN ('Entertainment', 'Bills', 'Groceries', 'Dining Out', 'Transportation', 'Personal Care', 'Education', 'Lifestyle', 'Shopping', 'General', 'Pots'));--> statement-breakpoint
+ALTER TABLE "transactions" ADD CONSTRAINT "transactions_category_check" CHECK ("transactions"."category" IN ('Entertainment', 'Bills', 'Groceries', 'Dining Out', 'Transportation', 'Personal Care', 'Education', 'Lifestyle', 'Shopping', 'General', 'Pots'));

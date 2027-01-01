@@ -267,6 +267,7 @@ export async function importTransactionsAction(
       rows: parsed.data.rows,
     });
     revalidateFinancePaths();
+    revalidatePath("/pots");
     return {
       ok: true,
       importedCount: result.importedCount,

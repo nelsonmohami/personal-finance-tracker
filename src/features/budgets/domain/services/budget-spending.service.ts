@@ -58,6 +58,10 @@ export class BudgetSpendingService {
         if (timeDiff !== 0) {
           return timeDiff;
         }
+        const createdDiff = b.createdAt.getTime() - a.createdAt.getTime();
+        if (createdDiff !== 0) {
+          return createdDiff;
+        }
         return a.id.localeCompare(b.id);
       })
       .slice(0, BUDGET_LATEST_TRANSACTIONS_LIMIT);

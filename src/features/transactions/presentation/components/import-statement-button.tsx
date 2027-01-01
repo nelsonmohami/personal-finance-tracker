@@ -3,14 +3,17 @@
 import { useState } from "react";
 import { Upload } from "lucide-react";
 import type { CurrencyCode } from "@/shared/domain";
+import type { PotMatchCandidate } from "@/features/transactions/domain";
 import { ImportStatementDialog } from "./import-statement-dialog";
 
 export interface ImportStatementButtonProps {
   readonly currencyCode: CurrencyCode;
+  readonly pots?: readonly PotMatchCandidate[];
 }
 
 export function ImportStatementButton({
   currencyCode,
+  pots = [],
 }: ImportStatementButtonProps) {
   const [open, setOpen] = useState(false);
 
@@ -29,6 +32,7 @@ export function ImportStatementButton({
         open={open}
         onOpenChange={setOpen}
         currencyCode={currencyCode}
+        pots={pots}
       />
     </>
   );
