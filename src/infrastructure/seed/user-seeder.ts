@@ -90,13 +90,16 @@ export class DrizzleUserSeeder implements UserSeederPort {
       return;
     }
 
-    await executor.insert(accountBalances).values({
-      id: randomUUID(),
-      userId,
-      currentCents: initialBalanceCents,
-      incomeCents: 0,
-      expensesCents: 0,
-    });
+    await executor
+      .insert(accountBalances)
+      .values({
+        id: randomUUID(),
+        userId,
+        currentCents: initialBalanceCents,
+        incomeCents: 0,
+        expensesCents: 0,
+      })
+      .onConflictDoNothing({ target: accountBalances.userId });
   }
 
   private async resetWithinTransaction(

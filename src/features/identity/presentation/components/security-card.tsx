@@ -91,11 +91,13 @@ export function SecurityCard({ profile }: SecurityCardProps) {
           Security
         </h2>
         <p className="text-preset-4 text-grey-500">
-          Update your password to keep your account secure.
+          {profile.hasPassword
+            ? "Update your password to keep your account secure."
+            : "Manage how you sign in to your account."}
         </p>
       </div>
 
-      {profile.isDemoAccount ? (
+      {!profile.hasPassword ? (
         <div
           role="note"
           className="flex items-start gap-space-150 rounded-lg border border-beige-500/40 bg-beige-100 p-space-200 text-preset-4 text-grey-900"
@@ -105,17 +107,33 @@ export function SecurityCard({ profile }: SecurityCardProps) {
             aria-hidden="true"
           />
           <span>
-            Password changes are disabled for the shared demo account so other
-            visitors can continue exploring with the demo credentials.
+            You signed in with Google. Password management and two-factor
+            authentication are handled through your Google account.
           </span>
         </div>
-      ) : null}
+      ) : (
+        <>
+          {profile.isDemoAccount ? (
+            <div
+              role="note"
+              className="flex items-start gap-space-150 rounded-lg border border-beige-500/40 bg-beige-100 p-space-200 text-preset-4 text-grey-900"
+            >
+              <ShieldAlert
+                className="mt-0.5 size-4 shrink-0 text-grey-500"
+                aria-hidden="true"
+              />
+              <span>
+                Password changes are disabled for the shared demo account so other
+                visitors can continue exploring with the demo credentials.
+              </span>
+            </div>
+          ) : null}
 
-      <form
-        onSubmit={handlePasswordSubmit}
-        className="flex flex-col gap-space-200"
-        noValidate
-      >
+          <form
+            onSubmit={handlePasswordSubmit}
+            className="flex flex-col gap-space-200"
+            noValidate
+          >
         <div className="flex flex-col gap-space-50">
           <label
             htmlFor="current-password-input"
@@ -196,16 +214,18 @@ export function SecurityCard({ profile }: SecurityCardProps) {
           </div>
         </div>
 
-        <div className="flex justify-end pt-space-100">
-          <button
-            type="submit"
-            disabled={profile.isDemoAccount || isPending}
-            className="inline-flex h-[48px] items-center justify-center rounded-lg bg-grey-900 px-space-300 text-preset-4-bold text-white transition-colors hover:bg-grey-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-grey-900 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {isPending ? "Updating..." : "Update Password"}
-          </button>
-        </div>
-      </form>
+            <div className="flex justify-end pt-space-100">
+              <button
+                type="submit"
+                disabled={profile.isDemoAccount || isPending}
+                className="inline-flex h-[48px] items-center justify-center rounded-lg bg-grey-900 px-space-300 text-preset-4-bold text-white transition-colors hover:bg-grey-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-grey-900 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isPending ? "Updating..." : "Update Password"}
+              </button>
+            </div>
+          </form>
+        </>
+      )}
     </section>
   );
 }
