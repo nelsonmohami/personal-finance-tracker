@@ -2,6 +2,8 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import { Button } from "@/shared/presentation/components/ui/button";
+import { cn } from "@/shared/presentation/lib/utils";
 import { useNavigationProgress } from "./navigation-progress-bar";
 
 export interface MonthSelectorProps {
@@ -40,7 +42,8 @@ export function MonthSelector({
     }
 
     const queryString = nextParams.toString();
-    const href = queryString.length > 0 ? `${pathname}?${queryString}` : pathname;
+    const href =
+      queryString.length > 0 ? `${pathname}?${queryString}` : pathname;
     start();
     router.push(href);
   }
@@ -49,31 +52,37 @@ export function MonthSelector({
     <div
       role="group"
       aria-label="Financial month navigation"
-      className="inline-flex flex-wrap items-center gap-space-100"
+      className="flex w-full min-w-0 flex-wrap items-center gap-space-100 sm:w-auto"
     >
-      <div className="inline-flex h-[45px] items-center rounded-lg border border-beige-500 bg-white px-space-100">
-        <button
+      <div className="flex h-[45px] min-w-0 flex-1 items-center justify-between rounded-lg border border-beige-500 bg-white px-space-50 sm:flex-initial sm:px-space-100">
+        <Button
           type="button"
+          variant="ghost"
+          size="icon-sm"
           onClick={() => navigateToMonth(previousMonthKey)}
           aria-label="Previous financial month"
-          className="inline-flex size-8 items-center justify-center rounded-md text-grey-900 transition-colors hover:bg-beige-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-grey-900"
+          className="shrink-0 text-grey-900 hover:bg-beige-100 focus-visible:ring-2 focus-visible:ring-grey-900"
         >
           <ChevronLeft className="size-4" aria-hidden="true" />
-        </button>
+        </Button>
 
         <span
           aria-live="polite"
-          className="inline-flex min-w-[140px] items-center justify-center gap-space-100 px-space-150 text-preset-4-bold text-grey-900"
+          className="inline-flex min-w-0 flex-1 items-center justify-center gap-space-100 px-space-100 text-preset-4-bold text-grey-900 sm:min-w-[132px] sm:flex-initial sm:px-space-150"
         >
           <CalendarDays
             className="size-4 shrink-0 text-grey-500"
             aria-hidden="true"
           />
-          <span>{isAllTime ? "All Time" : activeMonthLabel}</span>
+          <span className="truncate">
+            {isAllTime ? "All Time" : activeMonthLabel}
+          </span>
         </span>
 
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon-sm"
           disabled={isAllTime || nextMonthKey === null}
           onClick={() => {
             if (nextMonthKey !== null) {
@@ -81,37 +90,38 @@ export function MonthSelector({
             }
           }}
           aria-label="Next financial month"
-          className="inline-flex size-8 items-center justify-center rounded-md text-grey-900 transition-colors hover:bg-beige-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-grey-900 disabled:cursor-not-allowed disabled:opacity-35"
+          className="shrink-0 text-grey-900 hover:bg-beige-100 focus-visible:ring-2 focus-visible:ring-grey-900 disabled:opacity-35"
         >
           <ChevronRight className="size-4" aria-hidden="true" />
-        </button>
+        </Button>
       </div>
 
       {!isCurrentMonth && !isAllTime ? (
-        <button
+        <Button
           type="button"
+          variant="outline"
           onClick={() => navigateToMonth(currentMonthKey)}
-          className="inline-flex h-[45px] items-center justify-center rounded-lg border border-beige-500 bg-white px-space-150 text-preset-5-bold text-grey-900 transition-colors hover:border-grey-900 hover:bg-beige-100/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-grey-900"
+          className="h-[45px] shrink-0 rounded-lg border-beige-500 bg-white px-space-150 text-preset-5-bold text-grey-900 hover:border-grey-900 hover:bg-beige-100/60 focus-visible:ring-2 focus-visible:ring-grey-900"
         >
           Current
-        </button>
+        </Button>
       ) : null}
 
       {allowAllTime ? (
-        <button
+        <Button
           type="button"
-          onClick={() =>
-            navigateToMonth(isAllTime ? currentMonthKey : "all")
-          }
+          variant={isAllTime ? "default" : "outline"}
+          onClick={() => navigateToMonth(isAllTime ? currentMonthKey : "all")}
           aria-pressed={isAllTime}
-          className={`inline-flex h-[45px] items-center justify-center rounded-lg border px-space-150 text-preset-5-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-grey-900 ${
+          className={cn(
+            "h-[45px] shrink-0 rounded-lg px-space-150 text-preset-5-bold focus-visible:ring-2 focus-visible:ring-grey-900",
             isAllTime
-              ? "border-grey-900 bg-grey-900 text-white"
-              : "border-beige-500 bg-white text-grey-900 hover:border-grey-900 hover:bg-beige-100/60"
-          }`}
+              ? "border-grey-900 bg-grey-900 text-white hover:bg-grey-500"
+              : "border-beige-500 bg-white text-grey-900 hover:border-grey-900 hover:bg-beige-100/60",
+          )}
         >
           {isAllTime ? "Showing All" : "All Time"}
-        </button>
+        </Button>
       ) : null}
     </div>
   );
