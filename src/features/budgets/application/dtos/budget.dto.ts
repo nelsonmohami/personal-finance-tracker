@@ -1,5 +1,6 @@
 import type {
   CurrencyCode,
+  FinancialMonthNavigation,
   ThemeColorHex,
   ThemeColorName,
   TransactionCategoryValue,
@@ -44,6 +45,7 @@ export interface BudgetsSummaryDto {
   readonly totalLimitCents: number;
   readonly formattedTotalLimit: string;
   readonly referenceDateIso: string;
+  readonly monthNavigation: FinancialMonthNavigation;
   readonly currencyCode: CurrencyCode;
   readonly currencySymbol: string;
 }
@@ -73,4 +75,6 @@ export interface DeleteBudgetInput {
 export interface GetBudgetsSummaryInput {
   readonly userId: string;
   readonly currencyCode?: string;
+  readonly month?: string;
+  readonly financialMonthStartDay?: number;
 }

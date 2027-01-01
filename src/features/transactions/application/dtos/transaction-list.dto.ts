@@ -1,5 +1,6 @@
 import type {
   CurrencyCode,
+  FinancialMonthNavigation,
   PageButtonDescriptor,
   TransactionCategoryValue,
 } from "@/shared/domain";
@@ -18,6 +19,8 @@ export interface ListTransactionsInput {
   readonly sort?: string;
   readonly page?: number;
   readonly currencyCode?: string;
+  readonly month?: string;
+  readonly financialMonthStartDay?: number;
 }
 
 export interface TransactionDto {
@@ -43,13 +46,19 @@ export interface PaginationDto {
   readonly pageDescriptors: readonly PageButtonDescriptor[];
 }
 
+export interface TransactionMonthNavigationDto extends FinancialMonthNavigation {
+  readonly isAllTime: boolean;
+}
+
 export interface TransactionListDto {
   readonly items: readonly TransactionDto[];
   readonly pagination: PaginationDto;
   readonly currencyCode: CurrencyCode;
+  readonly monthNavigation?: TransactionMonthNavigationDto;
   readonly appliedFilters: {
     readonly search: string;
     readonly category: TransactionCategoryFilter;
     readonly sort: TransactionSortValue;
+    readonly month?: string;
   };
 }

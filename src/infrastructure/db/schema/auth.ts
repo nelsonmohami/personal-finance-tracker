@@ -3,6 +3,7 @@ import {
   boolean,
   check,
   index,
+  integer,
   pgTable,
   text,
   timestamp,
@@ -17,6 +18,9 @@ export const users = pgTable(
     emailVerified: boolean("email_verified").notNull().default(false),
     image: text("image"),
     currency: text("currency").notNull().default("ZAR"),
+    financialMonthStartDay: integer("financial_month_start_day")
+      .notNull()
+      .default(1),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -28,6 +32,10 @@ export const users = pgTable(
     check(
       "users_currency_check",
       sql`${table.currency} IN ('ZAR', 'USD', 'EUR', 'GBP')`,
+    ),
+    check(
+      "users_financial_month_start_day_check",
+      sql`${table.financialMonthStartDay} BETWEEN 1 AND 28`,
     ),
   ],
 );

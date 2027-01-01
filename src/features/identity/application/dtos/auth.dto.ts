@@ -32,4 +32,5 @@ export interface AuthSession {
   readonly email: string;
   readonly image?: string | null;
   readonly currency: CurrencyCode;
+  readonly financialMonthStartDay: number;
 }

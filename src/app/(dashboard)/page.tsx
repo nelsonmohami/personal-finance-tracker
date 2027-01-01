@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { MonthSelector } from "@/shared/presentation/components/layout/month-selector";
 import { PageHeader } from "@/shared/presentation/components/layout/page-header";
 import { Skeleton } from "@/shared/presentation/components/ui/skeleton";
 import { getContainer } from "@/infrastructure/container";
@@ -51,20 +52,49 @@ function OverviewSkeleton() {
   );
 }
 
-async function OverviewContent() {
+interface OverviewPageProps {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+function pickFirst(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+async function OverviewContent({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const container = getContainer();
-  const session = await container.sessionService.requireSession();
+  const [session, resolvedSearchParams] = await Promise.all([
+    container.sessionService.requireSession(),
+    searchParams,
+  ]);
 
   const data = await container.getDashboardOverviewUseCase.execute({
     userId: session.userId,
     currencyCode: session.currency,
+    month: pickFirst(resolvedSearchParams.month),
+    financialMonthStartDay: session.financialMonthStartDay,
   });
 
   return (
     <>
       <PageHeader
         title="Overview"
-        action={<AddTransactionButton currencySymbol={data.currencySymbol} />}
+        action={
+          <div className="flex flex-wrap items-center gap-space-150">
+            <MonthSelector
+              activeMonthKey={data.monthNavigation.activeMonthKey}
+              activeMonthLabel={data.monthNavigation.activeMonthLabel}
+              previousMonthKey={data.monthNavigation.previousMonthKey}
+              nextMonthKey={data.monthNavigation.nextMonthKey}
+              currentMonthKey={data.monthNavigation.currentMonthKey}
+              isCurrentMonth={data.monthNavigation.isCurrentMonth}
+            />
+            <AddTransactionButton currencySymbol={data.currencySymbol} />
+          </div>
+        }
       />
       <div className="flex flex-col gap-space-400">
         <BalanceSummaryCards
@@ -75,6 +105,11 @@ async function OverviewContent() {
           incomeCents={data.balance.incomeCents}
           expensesCents={data.balance.expensesCents}
           currencySymbol={data.currencySymbol}
+          periodLabel={
+            data.monthNavigation.isCurrentMonth
+              ? undefined
+              : data.monthNavigation.activeMonthLabel
+          }
         />
         <OverviewView data={data} />
       </div>
@@ -82,10 +117,10 @@ async function OverviewContent() {
   );
 }
 
-export default function OverviewPage() {
+export default function OverviewPage({ searchParams }: OverviewPageProps) {
   return (
     <Suspense fallback={<OverviewSkeleton />}>
-      <OverviewContent />
+      <OverviewContent searchParams={searchParams} />
     </Suspense>
   );
 }

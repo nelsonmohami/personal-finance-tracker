@@ -31,8 +31,6 @@ export interface StarterTransactionSeed {
   readonly recurring: boolean;
 }
 
-export const STARTER_REFERENCE_DATE = new Date("2024-08-19T14:23:11.000Z");
-
 export const STARTER_BALANCE: StarterBalanceSeed = Object.freeze({
   currentCents: 483600,
   incomeCents: 381425,
@@ -95,267 +93,362 @@ export const STARTER_POTS: readonly StarterPotSeed[] = Object.freeze([
   }),
 ]);
 
-export const STARTER_TRANSACTIONS: readonly StarterTransactionSeed[] =
-  Object.freeze([
-    // August 2024 (latest timestamp = 2024-08-19T14:23:11.000Z)
-    Object.freeze({
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+function daysInUtcMonth(year: number, monthIndex: number): number {
+  return new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+}
+
+function buildUtcDateInRelativeMonth(
+  anchor: Date,
+  monthOffset: number,
+  dayOfMonth: number,
+  hours: number,
+  minutes: number,
+  seconds = 0,
+): Date {
+  const baseMonthIndex =
+    anchor.getUTCFullYear() * 12 + anchor.getUTCMonth() + monthOffset;
+  const targetYear = Math.floor(baseMonthIndex / 12);
+  const targetMonth = ((baseMonthIndex % 12) + 12) % 12;
+  const maxDay = daysInUtcMonth(targetYear, targetMonth);
+  const clampedDay = Math.max(1, Math.min(dayOfMonth, maxDay));
+  const candidate = new Date(
+    Date.UTC(targetYear, targetMonth, clampedDay, hours, minutes, seconds, 0),
+  );
+  // Never seed transactions in the future relative to anchor
+  if (candidate.getTime() > anchor.getTime()) {
+    return new Date(anchor.getTime() - 60_000);
+  }
+  return candidate;
+}
+
+function daysBefore(anchor: Date, days: number, hours: number, minutes: number): Date {
+  const shifted = new Date(anchor.getTime() - days * MS_PER_DAY);
+  const candidate = new Date(
+    Date.UTC(
+      shifted.getUTCFullYear(),
+      shifted.getUTCMonth(),
+      shifted.getUTCDate(),
+      hours,
+      minutes,
+      0,
+      0,
+    ),
+  );
+  if (candidate.getTime() > anchor.getTime()) {
+    return new Date(anchor.getTime() - 60_000);
+  }
+  return candidate;
+}
+
+/**
+ * Generates a deterministic 3-month starter transaction dataset ending at `now`.
+ * - Covers all 10 canonical categories.
+ * - Latest transaction timestamp is `now` (zero future-dated transactions).
+ * - Recurring bills span Paid, Due Soon (when room remains in the month), and Upcoming.
+ */
+export function buildStarterTransactions(
+  now: Date,
+): readonly StarterTransactionSeed[] {
+  const anchor = new Date(now.getTime());
+  const refDay = anchor.getUTCDate();
+
+  // Compute paid recurring days <= refDay so month 0 entries are never in the future
+  const paidDay1 = Math.max(1, Math.min(refDay, 2));
+  const paidDay2 = Math.max(1, Math.min(refDay, 5));
+  const paidDay3 = Math.max(1, Math.min(refDay, 11));
+  const paidDay4 = Math.max(1, Math.min(refDay, 15));
+
+  // Compute Due Soon (+2, +4 days) and Upcoming (+9, +10 days) recurring days placed in months -1 and -2
+  const dueSoonDay1 = refDay <= 26 ? refDay + 2 : Math.max(1, (refDay + 2) % 28);
+  const dueSoonDay2 = refDay <= 24 ? refDay + 4 : Math.max(1, (refDay + 4) % 28);
+  const upcomingDay1 = refDay <= 19 ? refDay + 9 : Math.min(28, refDay + 6);
+  const upcomingDay2 = refDay <= 19 ? refDay + 10 : Math.min(28, refDay + 7);
+
+  const items: StarterTransactionSeed[] = [
+    // Current month (monthOffset = 0, ending at `anchor`)
+    {
       avatar: "/assets/images/avatars/emma-richardson.jpg",
       name: "Emma Richardson",
       category: "General",
-      date: new Date("2024-08-19T14:23:11.000Z"),
+      date: new Date(anchor.getTime()),
       amountCents: 7550,
       recurring: false,
-    }),
-    Object.freeze({
+    },
+    {
       avatar: "/assets/images/avatars/savory-bites-bistro.jpg",
       name: "Savory Bites Bistro",
       category: "Dining Out",
-      date: new Date("2024-08-19T11:45:00.000Z"),
+      date: daysBefore(anchor, 0, Math.max(0, anchor.getUTCHours() - 2), 45),
       amountCents: -5550,
       recurring: false,
-    }),
-    Object.freeze({
+    },
+    {
       avatar: "/assets/images/avatars/daniel-carter.jpg",
       name: "Daniel Carter",
       category: "General",
-      date: new Date("2024-08-18T09:30:00.000Z"),
+      date: daysBefore(anchor, 1, 9, 30),
       amountCents: -4230,
       recurring: false,
-    }),
-    Object.freeze({
+    },
+    {
       avatar: "/assets/images/avatars/sun-park.jpg",
       name: "Sun Park",
       category: "General",
-      date: new Date("2024-08-17T16:12:00.000Z"),
+      date: daysBefore(anchor, 2, 16, 12),
       amountCents: 12000,
       recurring: false,
-    }),
-    Object.freeze({
+    },
+    {
       avatar: "/assets/images/avatars/urban-services-hub.jpg",
       name: "Urban Services Hub",
       category: "General",
-      date: new Date("2024-08-17T08:15:00.000Z"),
+      date: daysBefore(anchor, 2, 8, 15),
       amountCents: -6500,
       recurring: false,
-    }),
-    Object.freeze({
+    },
+    {
       avatar: "/assets/images/avatars/pixel-playground.jpg",
       name: "Pixel Playground",
       category: "Entertainment",
-      date: new Date("2024-08-15T10:00:00.000Z"),
+      date: buildUtcDateInRelativeMonth(anchor, 0, paidDay4, 10, 0),
       amountCents: -1000,
       recurring: true,
-    }),
-    Object.freeze({
+    },
+    {
       avatar: "/assets/images/avatars/green-basket-grocer.jpg",
       name: "Green Basket Grocer",
       category: "Groceries",
-      date: new Date("2024-08-14T17:20:00.000Z"),
+      date: daysBefore(anchor, 5, 17, 20),
       amountCents: -8420,
       recurring: false,
-    }),
-    Object.freeze({
+    },
+    {
       avatar: "/assets/images/avatars/swift-ride-share.jpg",
       name: "Swift Ride Share",
       category: "Transportation",
-      date: new Date("2024-08-12T19:05:00.000Z"),
+      date: daysBefore(anchor, 7, 19, 5),
       amountCents: -2450,
       recurring: false,
-    }),
-    Object.freeze({
+    },
+    {
       avatar: "/assets/images/avatars/elevate-education.jpg",
       name: "Elevate Education",
       category: "Education",
-      date: new Date("2024-08-11T09:00:00.000Z"),
+      date: buildUtcDateInRelativeMonth(anchor, 0, paidDay3, 9, 0),
       amountCents: -5000,
       recurring: true,
-    }),
-    Object.freeze({
+    },
+    {
       avatar: "/assets/images/avatars/urban-thread-co.jpg",
       name: "Urban Thread Co.",
       category: "Shopping",
-      date: new Date("2024-08-09T13:40:00.000Z"),
+      date: daysBefore(anchor, 10, 13, 40),
       amountCents: -6800,
       recurring: false,
-    }),
-    Object.freeze({
+    },
+    {
       avatar: "/assets/images/avatars/serenity-spa-and-wellness.jpg",
       name: "Serenity Spa & Wellness",
       category: "Personal Care",
-      date: new Date("2024-08-05T15:10:00.000Z"),
+      date: buildUtcDateInRelativeMonth(anchor, 0, paidDay2, 15, 10),
       amountCents: -3000,
       recurring: true,
-    }),
-    Object.freeze({
+    },
+    {
       avatar: "/assets/images/avatars/luna-cafe.jpg",
       name: "Luna Cafe",
       category: "Dining Out",
-      date: new Date("2024-08-04T12:15:00.000Z"),
+      date: daysBefore(anchor, 14, 12, 15),
       amountCents: -1850,
       recurring: false,
-    }),
-    Object.freeze({
+    },
+    {
       avatar: "/assets/images/avatars/spark-electric-solutions.jpg",
       name: "Spark Electric Solutions",
       category: "Bills",
-      date: new Date("2024-08-02T08:00:00.000Z"),
+      date: buildUtcDateInRelativeMonth(anchor, 0, paidDay1, 8, 0),
       amountCents: -10000,
       recurring: true,
-    }),
-    Object.freeze({
+    },
+    {
       avatar: "/assets/images/avatars/acme-payroll.jpg",
       name: "Acme Corp Payroll",
       category: "General",
-      date: new Date("2024-08-01T07:00:00.000Z"),
+      date: buildUtcDateInRelativeMonth(anchor, 0, 1, 7, 0),
       amountCents: 381425,
       recurring: false,
-    }),
+    },
 
-    // July 2024 (includes Paid, Due Soon [21, 23], and Upcoming [28, 29] bills relative to day 19)
-    Object.freeze({
+    // Previous month (monthOffset = -1)
+    {
       avatar: "/assets/images/avatars/aqua-flow-utilities.jpg",
       name: "Aqua Flow Utilities",
       category: "Bills",
-      date: new Date("2024-07-29T08:30:00.000Z"),
+      date: buildUtcDateInRelativeMonth(anchor, -1, upcomingDay2, 8, 30),
       amountCents: -10000,
       recurring: true,
-    }),
-    Object.freeze({
+    },
+    {
       avatar: "/assets/images/avatars/ecofuel-energy.jpg",
       name: "EcoFuel Energy",
       category: "Bills",
-      date: new Date("2024-07-28T09:15:00.000Z"),
+      date: buildUtcDateInRelativeMonth(anchor, -1, upcomingDay1, 9, 15),
       amountCents: -3500,
       recurring: true,
-    }),
-    Object.freeze({
+    },
+    {
       avatar: "/assets/images/avatars/harbor-fresh-market.jpg",
       name: "Harbor Fresh Market",
       category: "Groceries",
-      date: new Date("2024-07-25T16:45:00.000Z"),
+      date: buildUtcDateInRelativeMonth(anchor, -1, 25, 16, 45),
       amountCents: -9240,
       recurring: false,
-    }),
-    Object.freeze({
+    },
+    {
       avatar: "/assets/images/avatars/bytewise.jpg",
       name: "ByteWise",
       category: "Lifestyle",
-      date: new Date("2024-07-23T11:00:00.000Z"),
+      date: buildUtcDateInRelativeMonth(anchor, -1, dueSoonDay2, 11, 0),
       amountCents: -4999,
       recurring: true,
-    }),
-    Object.freeze({
+    },
+    {
       avatar: "/assets/images/avatars/nimbus-data-storage.jpg",
       name: "Nimbus Data Storage",
       category: "Bills",
-      date: new Date("2024-07-21T10:30:00.000Z"),
+      date: buildUtcDateInRelativeMonth(anchor, -1, dueSoonDay1, 10, 30),
       amountCents: -999,
       recurring: true,
-    }),
-    Object.freeze({
+    },
+    {
       avatar: "/assets/images/avatars/pixel-playground.jpg",
       name: "Pixel Playground",
       category: "Entertainment",
-      date: new Date("2024-07-15T10:00:00.000Z"),
+      date: buildUtcDateInRelativeMonth(anchor, -1, paidDay4, 10, 0),
       amountCents: -1000,
       recurring: true,
-    }),
-    Object.freeze({
+    },
+    {
       avatar: "/assets/images/avatars/elevate-education.jpg",
       name: "Elevate Education",
       category: "Education",
-      date: new Date("2024-07-11T09:00:00.000Z"),
+      date: buildUtcDateInRelativeMonth(anchor, -1, paidDay3, 9, 0),
       amountCents: -5000,
       recurring: true,
-    }),
-    Object.freeze({
+    },
+    {
       avatar: "/assets/images/avatars/serenity-spa-and-wellness.jpg",
       name: "Serenity Spa & Wellness",
       category: "Personal Care",
-      date: new Date("2024-07-05T15:10:00.000Z"),
+      date: buildUtcDateInRelativeMonth(anchor, -1, paidDay2, 15, 10),
       amountCents: -3000,
       recurring: true,
-    }),
-    Object.freeze({
+    },
+    {
       avatar: "/assets/images/avatars/spark-electric-solutions.jpg",
       name: "Spark Electric Solutions",
       category: "Bills",
-      date: new Date("2024-07-02T08:00:00.000Z"),
+      date: buildUtcDateInRelativeMonth(anchor, -1, paidDay1, 8, 0),
       amountCents: -10000,
       recurring: true,
-    }),
+    },
+    {
+      avatar: "/assets/images/avatars/acme-payroll.jpg",
+      name: "Acme Corp Payroll",
+      category: "General",
+      date: buildUtcDateInRelativeMonth(anchor, -1, 1, 7, 0),
+      amountCents: 381425,
+      recurring: false,
+    },
 
-    // June 2024
-    Object.freeze({
+    // Two months ago (monthOffset = -2)
+    {
       avatar: "/assets/images/avatars/aqua-flow-utilities.jpg",
       name: "Aqua Flow Utilities",
       category: "Bills",
-      date: new Date("2024-06-29T08:30:00.000Z"),
+      date: buildUtcDateInRelativeMonth(anchor, -2, upcomingDay2, 8, 30),
       amountCents: -10000,
       recurring: true,
-    }),
-    Object.freeze({
+    },
+    {
       avatar: "/assets/images/avatars/ecofuel-energy.jpg",
       name: "EcoFuel Energy",
       category: "Bills",
-      date: new Date("2024-06-28T09:15:00.000Z"),
+      date: buildUtcDateInRelativeMonth(anchor, -2, upcomingDay1, 9, 15),
       amountCents: -3500,
       recurring: true,
-    }),
-    Object.freeze({
+    },
+    {
       avatar: "/assets/images/avatars/bytewise.jpg",
       name: "ByteWise",
       category: "Lifestyle",
-      date: new Date("2024-06-23T11:00:00.000Z"),
+      date: buildUtcDateInRelativeMonth(anchor, -2, dueSoonDay2, 11, 0),
       amountCents: -4999,
       recurring: true,
-    }),
-    Object.freeze({
+    },
+    {
       avatar: "/assets/images/avatars/nimbus-data-storage.jpg",
       name: "Nimbus Data Storage",
       category: "Bills",
-      date: new Date("2024-06-21T10:30:00.000Z"),
+      date: buildUtcDateInRelativeMonth(anchor, -2, dueSoonDay1, 10, 30),
       amountCents: -999,
       recurring: true,
-    }),
-    Object.freeze({
+    },
+    {
       avatar: "/assets/images/avatars/metro-transit.jpg",
       name: "Metro Transit Pass",
       category: "Transportation",
-      date: new Date("2024-06-18T08:20:00.000Z"),
+      date: buildUtcDateInRelativeMonth(anchor, -2, 18, 8, 20),
       amountCents: -3200,
       recurring: false,
-    }),
-    Object.freeze({
+    },
+    {
       avatar: "/assets/images/avatars/pixel-playground.jpg",
       name: "Pixel Playground",
       category: "Entertainment",
-      date: new Date("2024-06-15T10:00:00.000Z"),
+      date: buildUtcDateInRelativeMonth(anchor, -2, paidDay4, 10, 0),
       amountCents: -1000,
       recurring: true,
-    }),
-    Object.freeze({
+    },
+    {
       avatar: "/assets/images/avatars/elevate-education.jpg",
       name: "Elevate Education",
       category: "Education",
-      date: new Date("2024-06-11T09:00:00.000Z"),
+      date: buildUtcDateInRelativeMonth(anchor, -2, paidDay3, 9, 0),
       amountCents: -5000,
       recurring: true,
-    }),
-    Object.freeze({
+    },
+    {
       avatar: "/assets/images/avatars/serenity-spa-and-wellness.jpg",
       name: "Serenity Spa & Wellness",
       category: "Personal Care",
-      date: new Date("2024-06-05T15:10:00.000Z"),
+      date: buildUtcDateInRelativeMonth(anchor, -2, paidDay2, 15, 10),
       amountCents: -3000,
       recurring: true,
-    }),
-    Object.freeze({
+    },
+    {
       avatar: "/assets/images/avatars/spark-electric-solutions.jpg",
       name: "Spark Electric Solutions",
       category: "Bills",
-      date: new Date("2024-06-02T08:00:00.000Z"),
+      date: buildUtcDateInRelativeMonth(anchor, -2, paidDay1, 8, 0),
       amountCents: -10000,
       recurring: true,
-    }),
-  ]);
+    },
+    {
+      avatar: "/assets/images/avatars/acme-payroll.jpg",
+      name: "Acme Corp Payroll",
+      category: "General",
+      date: buildUtcDateInRelativeMonth(anchor, -2, 1, 7, 0),
+      amountCents: 381425,
+      recurring: false,
+    },
+  ];
+
+  return Object.freeze(items.map((item) => Object.freeze(item)));
+}
+
+export const STARTER_TRANSACTION_COUNT = buildStarterTransactions(
+  new Date("2027-01-19T14:23:11.000Z"),
+).length;

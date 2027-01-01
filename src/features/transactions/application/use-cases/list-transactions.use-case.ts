@@ -1,9 +1,12 @@
 import {
   Currency,
+  DEFAULT_FINANCIAL_MONTH_START_DAY,
+  FinancialMonth,
   Pagination,
   TransactionCategory,
   ValidationError,
 } from "@/shared/domain";
+import type { Clock } from "@/shared/application/ports";
 import {
   TransactionSort,
   type Transaction,
@@ -50,7 +53,10 @@ export function toTransactionDto(
 export class ListTransactionsUseCase {
   static readonly PAGE_SIZE = TRANSACTIONS_PAGE_SIZE;
 
-  constructor(private readonly transactionRepository: TransactionRepository) {}
+  constructor(
+    private readonly transactionRepository: TransactionRepository,
+    private readonly clock?: Clock,
+  ) {}
 
   async execute(input: ListTransactionsInput): Promise<TransactionListDto> {
     const userId = input.userId.trim();
@@ -79,6 +85,38 @@ export class ListTransactionsUseCase {
 
     const requestedPage = input.page ?? Pagination.DEFAULT_PAGE;
 
+    const shouldScopeByMonth =
+      input.financialMonthStartDay !== undefined || input.month !== undefined;
+    const isAllTime = input.month?.trim().toLowerCase() === "all";
+
+    let dateRange: { start: Date; endExclusive: Date } | undefined;
+    let monthNavigation:
+      | (ReturnType<typeof FinancialMonth.resolve>["navigation"] & {
+          readonly isAllTime: boolean;
+        })
+      | undefined;
+
+    if (shouldScopeByMonth) {
+      const startDay =
+        input.financialMonthStartDay ?? DEFAULT_FINANCIAL_MONTH_START_DAY;
+      const now = this.clock ? this.clock.now() : new Date();
+      const resolved = FinancialMonth.resolve(
+        isAllTime ? undefined : input.month,
+        startDay,
+        now,
+      );
+      monthNavigation = {
+        ...resolved.navigation,
+        isAllTime,
+      };
+      if (!isAllTime) {
+        dateRange = {
+          start: resolved.selected.startDate,
+          endExclusive: resolved.selected.endDateExclusive,
+        };
+      }
+    }
+
     const result = await this.transactionRepository.findPaginated({
       userId,
       search: trimmedSearch.length > 0 ? trimmedSearch : undefined,
@@ -87,6 +125,7 @@ export class ListTransactionsUseCase {
       page: requestedPage,
       pageSize: ListTransactionsUseCase.PAGE_SIZE,
       currency,
+      dateRange,
     });
 
     const items: TransactionDto[] = result.items.map((tx) => ({
@@ -114,10 +153,16 @@ export class ListTransactionsUseCase {
         pageDescriptors: result.pagination.getPageDescriptors(),
       },
       currencyCode: currency.code,
+      ...(monthNavigation ? { monthNavigation } : {}),
       appliedFilters: {
         search: trimmedSearch,
         category: category ? category.value : ALL_TRANSACTIONS_CATEGORY,
         sort: sort.value,
+        ...(isAllTime
+          ? { month: "all" }
+          : monthNavigation && !monthNavigation.isCurrentMonth
+            ? { month: monthNavigation.activeMonthKey }
+            : {}),
       },
     };
   }

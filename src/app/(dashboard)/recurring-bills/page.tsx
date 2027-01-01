@@ -88,6 +88,8 @@ async function RecurringBillsContent({
     userId: session.userId,
     search: query.search,
     sort: query.sort,
+    month: query.month,
+    financialMonthStartDay: session.financialMonthStartDay,
     currencyCode: session.currency,
   });
 
@@ -98,11 +100,15 @@ export default function RecurringBillsPage({
   searchParams,
 }: RecurringBillsPageProps) {
   return (
-    <>
-      <PageHeader title="Recurring Bills" />
-      <Suspense fallback={<RecurringBillsSkeleton />}>
-        <RecurringBillsContent searchParams={searchParams} />
-      </Suspense>
-    </>
+    <Suspense
+      fallback={
+        <>
+          <PageHeader title="Recurring Bills" />
+          <RecurringBillsSkeleton />
+        </>
+      }
+    >
+      <RecurringBillsContent searchParams={searchParams} />
+    </Suspense>
   );
 }

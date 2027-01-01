@@ -27,6 +27,12 @@ export function createBetterAuth(db: Database) {
           defaultValue: "ZAR",
           input: true,
         },
+        financialMonthStartDay: {
+          type: "number",
+          required: true,
+          defaultValue: 1,
+          input: false,
+        },
       },
     },
     session: {

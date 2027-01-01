@@ -1,6 +1,12 @@
-import { Currency, Money } from "@/shared/domain";
+import {
+  Currency,
+  DEFAULT_FINANCIAL_MONTH_START_DAY,
+  FinancialMonth,
+  Money,
+} from "@/shared/domain";
 import type { GetAccountBalanceUseCase } from "@/features/balance/application";
 import type { ListPotsUseCase } from "@/features/pots/application";
+import type { TransactionRepository } from "@/features/transactions/domain";
 import type { ListTransactionsUseCase } from "@/features/transactions/application";
 import type { GetBudgetsSummaryUseCase } from "@/features/budgets/application";
 import type { ListRecurringBillsUseCase } from "@/features/recurring-bills/application";
@@ -21,6 +27,7 @@ export class GetDashboardOverviewUseCase {
     private readonly listTransactionsUseCase: ListTransactionsUseCase,
     private readonly getBudgetsSummaryUseCase: GetBudgetsSummaryUseCase,
     private readonly listRecurringBillsUseCase: ListRecurringBillsUseCase,
+    private readonly transactionRepository?: TransactionRepository,
   ) {}
 
   async execute(
@@ -42,26 +49,62 @@ export class GetDashboardOverviewUseCase {
           sort: "latest",
           page: 1,
           currencyCode: currency.code,
+          month: input.month,
+          financialMonthStartDay: input.financialMonthStartDay,
         }),
         this.getBudgetsSummaryUseCase.execute({
           userId: input.userId,
           currencyCode: currency.code,
+          month: input.month,
+          financialMonthStartDay: input.financialMonthStartDay,
         }),
         this.listRecurringBillsUseCase.execute({
           userId: input.userId,
           currencyCode: currency.code,
+          month: input.month,
+          financialMonthStartDay: input.financialMonthStartDay,
         }),
       ]);
 
     const currentMoney = balanceResult
       ? Money.fromCents(balanceResult.currentCents)
       : Money.zero();
-    const incomeMoney = balanceResult
+    let incomeMoney = balanceResult
       ? Money.fromCents(balanceResult.incomeCents)
       : Money.zero();
-    const expensesMoney = balanceResult
+    let expensesMoney = balanceResult
       ? Money.fromCents(balanceResult.expensesCents)
       : Money.zero();
+
+    if (
+      !budgetsResult.monthNavigation.isCurrentMonth &&
+      this.transactionRepository
+    ) {
+      const startDay =
+        input.financialMonthStartDay ?? DEFAULT_FINANCIAL_MONTH_START_DAY;
+      const period = FinancialMonth.fromKey(
+        budgetsResult.monthNavigation.activeMonthKey,
+        startDay,
+      );
+      const periodTransactions =
+        await this.transactionRepository.findByUserIdAndDateRange(
+          input.userId,
+          period.startDate,
+          period.endDateExclusive,
+        );
+
+      let periodIncome = Money.zero();
+      let periodExpenses = Money.zero();
+      for (const tx of periodTransactions) {
+        if (tx.amount.isPositive()) {
+          periodIncome = periodIncome.add(tx.amount);
+        } else if (tx.amount.isNegative()) {
+          periodExpenses = periodExpenses.add(tx.amount.abs());
+        }
+      }
+      incomeMoney = periodIncome;
+      expensesMoney = periodExpenses;
+    }
 
     const budgetSlices: OverviewBudgetSliceDto[] = budgetsResult.budgets.map(
       (budget) => ({
@@ -125,6 +168,7 @@ export class GetDashboardOverviewUseCase {
         formattedDueSoonTotal: billsResult.summary.formattedDueSoonTotal,
       },
       referenceDateIso: budgetsResult.referenceDateIso,
+      monthNavigation: budgetsResult.monthNavigation,
       currencyCode: currency.code,
       currencySymbol: currency.symbol,
     };

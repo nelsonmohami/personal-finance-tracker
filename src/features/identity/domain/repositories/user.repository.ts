@@ -16,6 +16,12 @@ export interface UserRepository {
     updatedAt: Date,
     tx?: TransactionContext,
   ): Promise<User>;
+  updateFinancialMonthStartDay(
+    userId: string,
+    financialMonthStartDay: number,
+    updatedAt: Date,
+    tx?: TransactionContext,
+  ): Promise<User>;
   updateProfile(
     userId: string,
     data: UpdateUserProfileData,

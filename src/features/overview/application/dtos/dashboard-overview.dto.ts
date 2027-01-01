@@ -1,5 +1,6 @@
 import type {
   CurrencyCode,
+  FinancialMonthNavigation,
   ThemeColorHex,
   TransactionCategoryValue,
 } from "@/shared/domain";
@@ -74,6 +75,7 @@ export interface DashboardOverviewDto {
   readonly budgets: OverviewBudgetsDto;
   readonly recurringBills: OverviewRecurringBillsDto;
   readonly referenceDateIso: string;
+  readonly monthNavigation: FinancialMonthNavigation;
   readonly currencyCode: CurrencyCode;
   readonly currencySymbol: string;
 }
@@ -81,4 +83,6 @@ export interface DashboardOverviewDto {
 export interface GetDashboardOverviewInput {
   readonly userId: string;
   readonly currencyCode?: string;
+  readonly month?: string;
+  readonly financialMonthStartDay?: number;
 }
