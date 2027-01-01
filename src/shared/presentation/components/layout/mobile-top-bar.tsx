@@ -21,7 +21,7 @@ export function MobileTopBar({ user, alertsSlot }: MobileTopBarProps) {
   return (
     <header
       aria-label="Mobile navigation header"
-      className="sticky top-0 z-30 flex h-[56px] shrink-0 items-center justify-between bg-sidebar px-space-200 text-sidebar-foreground md:px-space-300 lg:hidden"
+      className="sticky top-0 z-30 flex h-[56px] shrink-0 items-center justify-between rounded-b-lg bg-sidebar px-space-200 text-sidebar-foreground md:px-space-300 lg:hidden"
     >
       <Link
         href="/"
