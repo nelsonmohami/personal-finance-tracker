@@ -16,13 +16,14 @@ const EXPECTED_CATEGORIES = [
   "Lifestyle",
   "Shopping",
   "General",
+  "Pots",
 ] as const;
 
 describe("TransactionCategory", () => {
-  it("exposes all 10 canonical categories in exact specification order", () => {
+  it("exposes all 11 canonical categories in exact specification order", () => {
     const all = TransactionCategory.all();
 
-    expect(all).toHaveLength(10);
+    expect(all).toHaveLength(11);
     expect(all.map((c) => c.value)).toEqual(EXPECTED_CATEGORIES);
     expect(TRANSACTION_CATEGORIES).toEqual(EXPECTED_CATEGORIES);
     expect(Object.isFrozen(all)).toBe(true);

@@ -76,8 +76,9 @@ describe("starter-dataset domain invariants", () => {
       }
     }
 
-    expect(seenCategories.size).toBe(TRANSACTION_CATEGORIES.length);
-    for (const category of TRANSACTION_CATEGORIES) {
+    const spendingCategories = TRANSACTION_CATEGORIES.filter((c) => c !== "Pots");
+    expect(seenCategories.size).toBe(spendingCategories.length);
+    for (const category of spendingCategories) {
       expect(seenCategories.has(category)).toBe(true);
     }
 

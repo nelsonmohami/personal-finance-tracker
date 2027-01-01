@@ -17,6 +17,7 @@ export interface PotCardProps {
   readonly onDelete: (pot: PotDto) => void;
   readonly onDeposit: (pot: PotDto) => void;
   readonly onWithdraw: (pot: PotDto) => void;
+  readonly onTransfer?: (pot: PotDto) => void;
 }
 
 export function PotCard({
@@ -25,6 +26,7 @@ export function PotCard({
   onDelete,
   onDeposit,
   onWithdraw,
+  onTransfer,
 }: PotCardProps) {
   return (
     <article
@@ -54,13 +56,24 @@ export function PotCard({
               <MoreHorizontal className="size-5" aria-hidden="true" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-36 bg-white">
+          <DropdownMenuContent align="end" className="w-40 bg-white">
             <DropdownMenuItem
               onSelect={() => onEdit(pot)}
               className="cursor-pointer text-preset-4 text-grey-900"
             >
               Edit Pot
             </DropdownMenuItem>
+            {onTransfer && pot.totalCents > 0 ? (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onSelect={() => onTransfer(pot)}
+                  className="cursor-pointer text-preset-4 text-grey-900"
+                >
+                  Transfer to Pot
+                </DropdownMenuItem>
+              </>
+            ) : null}
             <DropdownMenuSeparator />
             <DropdownMenuItem
               onSelect={() => onDelete(pot)}

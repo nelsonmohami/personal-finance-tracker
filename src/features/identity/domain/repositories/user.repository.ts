@@ -28,5 +28,9 @@ export interface UserRepository {
     updatedAt: Date,
     tx?: TransactionContext,
   ): Promise<User>;
+  hasCredentialPassword(
+    userId: string,
+    tx?: TransactionContext,
+  ): Promise<boolean>;
   deleteById(id: string, tx?: TransactionContext): Promise<void>;
 }

@@ -22,13 +22,25 @@ function cloneUser(user: User): User {
 
 export class InMemoryUserRepository implements UserRepository {
   private readonly usersById = new Map<string, User>();
+  private readonly credentialPasswordByUserId = new Map<string, boolean>();
 
-  seed(user: User): void {
+  seed(user: User, options?: { readonly hasCredentialPassword?: boolean }): void {
     this.usersById.set(user.id, cloneUser(user));
+    if (options?.hasCredentialPassword !== undefined) {
+      this.credentialPasswordByUserId.set(
+        user.id,
+        options.hasCredentialPassword,
+      );
+    }
+  }
+
+  setHasCredentialPassword(userId: string, hasPassword: boolean): void {
+    this.credentialPasswordByUserId.set(userId, hasPassword);
   }
 
   clear(): void {
     this.usersById.clear();
+    this.credentialPasswordByUserId.clear();
   }
 
   count(): number {
@@ -103,8 +115,17 @@ export class InMemoryUserRepository implements UserRepository {
     return cloneUser(found);
   }
 
+  async hasCredentialPassword(
+    userId: string,
+    _tx?: TransactionContext,
+  ): Promise<boolean> {
+    void _tx;
+    return this.credentialPasswordByUserId.get(userId) ?? true;
+  }
+
   async deleteById(id: string, _tx?: TransactionContext): Promise<void> {
     void _tx;
     this.usersById.delete(id);
+    this.credentialPasswordByUserId.delete(id);
   }
 }

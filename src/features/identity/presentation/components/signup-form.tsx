@@ -9,10 +9,15 @@ import { Currency } from "@/shared/domain";
 import { Button } from "@/shared/presentation/components/ui/button";
 import { signupAction } from "../actions/auth.actions";
 import { signupSchema, type SignupFormValues } from "../schemas/auth.schema";
+import { GoogleAuthButton } from "./google-auth-button";
 
 const CURRENCY_OPTIONS = Currency.all();
 
-export function SignupForm() {
+export interface SignupFormProps {
+  readonly isGoogleAuthEnabled?: boolean;
+}
+
+export function SignupForm({ isGoogleAuthEnabled = false }: SignupFormProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, startTransition] = useTransition();
@@ -76,6 +81,20 @@ export function SignupForm() {
           {formError}
         </div>
       )}
+
+      {isGoogleAuthEnabled ? (
+        <div className="flex flex-col gap-space-250">
+          <GoogleAuthButton
+            disabled={isSubmitting}
+            onError={(message) => setFormError(message)}
+          />
+          <div className="flex items-center gap-space-150" aria-hidden="true">
+            <span className="h-px flex-1 bg-grey-100" />
+            <span className="text-preset-5 text-grey-500">or</span>
+            <span className="h-px flex-1 bg-grey-100" />
+          </div>
+        </div>
+      ) : null}
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-space-200">
         <div className="flex flex-col gap-space-50">

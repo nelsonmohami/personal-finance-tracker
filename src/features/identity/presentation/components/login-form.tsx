@@ -8,10 +8,19 @@ import { Eye, EyeOff } from "lucide-react";
 import { Button } from "@/shared/presentation/components/ui/button";
 import { loginAction, loginDemoAction } from "../actions/auth.actions";
 import { loginSchema, type LoginFormValues } from "../schemas/auth.schema";
+import { GoogleAuthButton } from "./google-auth-button";
 
-export function LoginForm() {
+export interface LoginFormProps {
+  readonly isGoogleAuthEnabled?: boolean;
+  readonly initialError?: string | null;
+}
+
+export function LoginForm({
+  isGoogleAuthEnabled = false,
+  initialError = null,
+}: LoginFormProps) {
   const [showPassword, setShowPassword] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(initialError);
   const [isSubmitting, startSubmitTransition] = useTransition();
   const [isDemoLoading, startDemoTransition] = useTransition();
 
@@ -69,6 +78,20 @@ export function LoginForm() {
           {formError}
         </div>
       )}
+
+      {isGoogleAuthEnabled ? (
+        <div className="flex flex-col gap-space-250">
+          <GoogleAuthButton
+            disabled={isBusy}
+            onError={(message) => setFormError(message)}
+          />
+          <div className="flex items-center gap-space-150" aria-hidden="true">
+            <span className="h-px flex-1 bg-grey-100" />
+            <span className="text-preset-5 text-grey-500">or</span>
+            <span className="h-px flex-1 bg-grey-100" />
+          </div>
+        </div>
+      ) : null}
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-space-250">
         <div className="flex flex-col gap-space-50">

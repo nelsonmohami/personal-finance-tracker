@@ -13,8 +13,10 @@ import { InsufficientPotFundsError } from "@/features/pots/domain";
 import {
   potFormSchema,
   potMoneySchema,
+  transferBetweenPotsSchema,
   type PotFormValues,
   type PotMoneyValues,
+  type TransferBetweenPotsValues,
 } from "../schemas/pot.schema";
 
 export interface PotActionResult {
@@ -185,6 +187,7 @@ export async function depositToPotAction(
       currencyCode: session.currency,
     });
     revalidatePath("/pots");
+    revalidatePath("/transactions");
     revalidatePath("/");
     return { ok: true };
   } catch (error) {
@@ -218,6 +221,44 @@ export async function withdrawFromPotAction(
       currencyCode: session.currency,
     });
     revalidatePath("/pots");
+    revalidatePath("/transactions");
+    revalidatePath("/");
+    return { ok: true };
+  } catch (error) {
+    return mapPotError(error, currency);
+  }
+}
+
+export async function transferBetweenPotsAction(
+  sourcePotId: string,
+  values: TransferBetweenPotsValues,
+): Promise<PotActionResult> {
+  const parsed = transferBetweenPotsSchema.safeParse(values);
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) {
+      const key = String(issue.path[0] ?? "form");
+      if (!fieldErrors[key]) {
+        fieldErrors[key] = issue.message;
+      }
+    }
+    return { ok: false, fieldErrors };
+  }
+
+  const container = getContainer();
+  const session = await container.sessionService.requireSession();
+  const currency = Currency.fromCode(session.currency);
+
+  try {
+    await container.transferBetweenPotsUseCase.execute({
+      sourcePotId,
+      destinationPotId: parsed.data.destinationPotId,
+      userId: session.userId,
+      amountDecimal: parsed.data.amount,
+      currencyCode: session.currency,
+    });
+    revalidatePath("/pots");
+    revalidatePath("/transactions");
     revalidatePath("/");
     return { ok: true };
   } catch (error) {

@@ -51,3 +51,16 @@ export interface PotTransferInput {
   readonly amountDecimal: string | number;
   readonly currencyCode?: string;
 }
+
+export interface TransferBetweenPotsInput {
+  readonly sourcePotId: string;
+  readonly destinationPotId: string;
+  readonly userId: string;
+  readonly amountDecimal: string | number;
+  readonly currencyCode?: string;
+}
+
+export interface TransferBetweenPotsResultDto {
+  readonly sourcePot: PotDto;
+  readonly destinationPot: PotDto;
+}

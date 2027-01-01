@@ -20,6 +20,7 @@ export function toUserProfileDto(
     readonly createdAt: Date;
   },
   demoEmail: string,
+  hasPassword = true,
 ): UserProfileDto {
   return {
     id: user.id,
@@ -29,6 +30,7 @@ export function toUserProfileDto(
     currency: user.currency.code,
     financialMonthStartDay: user.financialMonthStartDay,
     isDemoAccount: user.email.value.toLowerCase() === demoEmail.toLowerCase(),
+    hasPassword,
     createdAtIso: user.createdAt.toISOString(),
     formattedMemberSince: MEMBER_SINCE_FORMATTER.format(user.createdAt),
   };
@@ -41,11 +43,14 @@ export class GetUserProfileUseCase {
   ) {}
 
   async execute(userId: string): Promise<UserProfileDto> {
-    const user = await this.userRepository.findById(userId);
+    const [user, hasPassword] = await Promise.all([
+      this.userRepository.findById(userId),
+      this.userRepository.hasCredentialPassword(userId),
+    ]);
     if (!user) {
       throw new NotFoundError("User account not found.", { userId });
     }
 
-    return toUserProfileDto(user, this.demoEmail);
+    return toUserProfileDto(user, this.demoEmail, hasPassword);
   }
 }

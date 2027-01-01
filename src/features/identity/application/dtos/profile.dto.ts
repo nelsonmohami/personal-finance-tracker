@@ -24,6 +24,7 @@ export interface UserProfileDto {
   readonly currency: CurrencyCode;
   readonly financialMonthStartDay: number;
   readonly isDemoAccount: boolean;
+  readonly hasPassword: boolean;
   readonly createdAtIso: string;
   readonly formattedMemberSince: string;
 }

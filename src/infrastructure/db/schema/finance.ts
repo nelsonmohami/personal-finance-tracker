@@ -12,8 +12,9 @@ import {
 } from "drizzle-orm/pg-core";
 import { users } from "./auth";
 
-const CANONICAL_CATEGORIES_SQL = sql`'Entertainment', 'Bills', 'Groceries', 'Dining Out', 'Transportation', 'Personal Care', 'Education', 'Lifestyle', 'Shopping', 'General'`;
+const CANONICAL_CATEGORIES_SQL = sql`'Entertainment', 'Bills', 'Groceries', 'Dining Out', 'Transportation', 'Personal Care', 'Education', 'Lifestyle', 'Shopping', 'General', 'Pots'`;
 const TRANSACTION_SOURCES_SQL = sql`'manual', 'csv_import', 'pdf_import', 'bank_sync'`;
+const ONBOARDING_STATUS_SQL = sql`'pending', 'completed', 'skipped'`;
 
 export const accountBalances = pgTable(
   "account_balances",
@@ -131,5 +132,44 @@ export const pots = pgTable(
     ),
     check("pots_target_positive", sql`${table.targetCents} > 0`),
     check("pots_total_non_negative", sql`${table.totalCents} >= 0`),
+  ],
+);
+
+export const userEngagementPreferences = pgTable(
+  "user_engagement_preferences",
+  {
+    userId: text("user_id")
+      .primaryKey()
+      .references(() => users.id, { onDelete: "cascade" }),
+    onboardingStatus: text("onboarding_status").notNull().default("pending"),
+    remindBillsDueSoon: boolean("remind_bills_due_soon")
+      .notNull()
+      .default(true),
+    remindAddToPot: boolean("remind_add_to_pot").notNull().default(true),
+    remindUncategorizedTransactions: boolean(
+      "remind_uncategorized_transactions",
+    )
+      .notNull()
+      .default(true),
+    notifyBudgetOverspending: boolean("notify_budget_overspending")
+      .notNull()
+      .default(true),
+    notifyUncategorizedTransactions: boolean(
+      "notify_uncategorized_transactions",
+    )
+      .notNull()
+      .default(true),
+    notifyWeeklySpendingReport: boolean("notify_weekly_spending_report")
+      .notNull()
+      .default(true),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    check(
+      "user_engagement_onboarding_status_check",
+      sql`${table.onboardingStatus} IN (${ONBOARDING_STATUS_SQL})`,
+    ),
   ],
 );

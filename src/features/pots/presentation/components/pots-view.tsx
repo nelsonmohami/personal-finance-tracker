@@ -1,14 +1,17 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Plus } from "lucide-react";
 import type { ThemeColorHex } from "@/shared/domain";
 import { PageHeader } from "@/shared/presentation/components/layout/page-header";
 import { Button } from "@/shared/presentation/components/ui/button";
+import { PageActionButton } from "@/shared/presentation/components/ui/page-action-button";
 import type { PotDto, PotsListDto } from "@/features/pots/application";
 import { DeletePotDialog } from "./delete-pot-dialog";
 import { PotCard } from "./pot-card";
 import { PotFormDialog } from "./pot-form-dialog";
 import { PotMoneyDialog } from "./pot-money-dialog";
+import { PotTransferDialog } from "./pot-transfer-dialog";
 
 export interface PotsViewProps {
   readonly data: PotsListDto;
@@ -29,6 +32,7 @@ export function PotsView({ data, availableBalanceCents }: PotsViewProps) {
   }>({ open: false, mode: "deposit", pot: null });
 
   const [deleteTarget, setDeleteTarget] = useState<PotDto | null>(null);
+  const [transferSource, setTransferSource] = useState<PotDto | null>(null);
 
   const usedThemes = useMemo(
     () => new Set<ThemeColorHex>(data.pots.map((pot) => pot.themeHex)),
@@ -40,15 +44,13 @@ export function PotsView({ data, availableBalanceCents }: PotsViewProps) {
       <PageHeader
         title="Pots"
         action={
-          <Button
-            type="button"
+          <PageActionButton
+            icon={<Plus className="size-4" />}
+            label="Add New Pot"
             onClick={() =>
               setFormState({ open: true, mode: "create", pot: null })
             }
-            className="h-[53px] rounded-lg bg-grey-900 px-space-200 text-preset-4-bold text-white hover:bg-grey-500 focus-visible:ring-2 focus-visible:ring-grey-900 focus-visible:ring-offset-2"
-          >
-            + Add New Pot
-          </Button>
+          />
         }
       />
 
@@ -88,6 +90,11 @@ export function PotsView({ data, availableBalanceCents }: PotsViewProps) {
               onWithdraw={(target) =>
                 setMoneyState({ open: true, mode: "withdraw", pot: target })
               }
+              onTransfer={
+                data.pots.length >= 2
+                  ? (target) => setTransferSource(target)
+                  : undefined
+              }
             />
           ))}
         </section>
@@ -108,6 +115,18 @@ export function PotsView({ data, availableBalanceCents }: PotsViewProps) {
         mode={moneyState.mode}
         pot={moneyState.pot}
         availableBalanceCents={availableBalanceCents}
+        currencyCode={data.currencyCode}
+      />
+
+      <PotTransferDialog
+        open={Boolean(transferSource)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setTransferSource(null);
+          }
+        }}
+        sourcePot={transferSource}
+        allPots={data.pots}
         currencyCode={data.currencyCode}
       />
 

@@ -47,3 +47,15 @@ export const potMoneySchema = z.object({
 });
 
 export type PotMoneyValues = z.infer<typeof potMoneySchema>;
+
+export const transferBetweenPotsSchema = z.object({
+  destinationPotId: z
+    .string()
+    .trim()
+    .min(1, "Please select a destination pot."),
+  amount: positiveDecimalField("Amount"),
+});
+
+export type TransferBetweenPotsValues = z.infer<
+  typeof transferBetweenPotsSchema
+>;
