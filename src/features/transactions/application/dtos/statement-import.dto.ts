@@ -34,6 +34,8 @@ export interface ImportTransactionRowInput {
   readonly category: string;
   readonly amountCents: number;
   readonly recurring: boolean;
+  readonly potId?: string | null;
+  readonly potSyncConfirmed?: boolean;
 }
 
 export interface ImportTransactionsInput {

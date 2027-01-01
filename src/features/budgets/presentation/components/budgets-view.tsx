@@ -1,8 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Plus } from "lucide-react";
 import { TRANSACTION_CATEGORIES } from "@/shared/domain";
+import { MonthSelector } from "@/shared/presentation/components/layout/month-selector";
 import { PageHeader } from "@/shared/presentation/components/layout/page-header";
+import { PageActionButton } from "@/shared/presentation/components/ui/page-action-button";
 import type {
   BudgetsSummaryDto,
   BudgetSummaryItemDto,
@@ -44,16 +47,26 @@ export function BudgetsView({ data }: BudgetsViewProps) {
       <PageHeader
         title="Budgets"
         action={
-          <button
-            type="button"
-            disabled={allCategoriesUsed}
-            onClick={() =>
-              setFormState({ open: true, mode: "create", budget: null })
-            }
-            className="inline-flex h-[53px] items-center justify-center rounded-lg bg-grey-900 px-space-200 text-preset-4-bold text-white transition-colors hover:bg-grey-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-grey-900 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            + Add New Budget
-          </button>
+          <div className="flex w-full items-center gap-space-150 sm:w-auto">
+            <div className="min-w-0 flex-1 sm:flex-initial">
+              <MonthSelector
+                activeMonthKey={data.monthNavigation.activeMonthKey}
+                activeMonthLabel={data.monthNavigation.activeMonthLabel}
+                previousMonthKey={data.monthNavigation.previousMonthKey}
+                nextMonthKey={data.monthNavigation.nextMonthKey}
+                currentMonthKey={data.monthNavigation.currentMonthKey}
+                isCurrentMonth={data.monthNavigation.isCurrentMonth}
+              />
+            </div>
+            <PageActionButton
+              icon={<Plus className="size-4" />}
+              label="Add New Budget"
+              disabled={allCategoriesUsed}
+              onClick={() =>
+                setFormState({ open: true, mode: "create", budget: null })
+              }
+            />
+          </div>
         }
       />
 

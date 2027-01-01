@@ -29,6 +29,7 @@ export interface TransactionsFilterBarProps {
   readonly search: string;
   readonly category: TransactionCategoryFilter;
   readonly sort: TransactionSortValue;
+  readonly month?: string;
 }
 
 const SORT_OPTIONS = TransactionSort.options();
@@ -41,6 +42,7 @@ export function TransactionsFilterBar({
   search,
   category,
   sort,
+  month,
 }: TransactionsFilterBarProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -76,6 +78,7 @@ export function TransactionsFilterBar({
       search: next.search ?? searchDraft,
       category: next.category ?? category,
       sort: next.sort ?? sort,
+      month,
       page: 1,
     });
     const currentHref = `${window.location.pathname}${window.location.search}`;

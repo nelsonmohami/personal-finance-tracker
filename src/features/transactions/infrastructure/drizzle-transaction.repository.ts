@@ -4,7 +4,9 @@ import {
   count,
   desc,
   eq,
+  gte,
   inArray,
+  lt,
   max,
   or,
   sql,
@@ -34,14 +36,23 @@ function escapeLikePattern(raw: string): string {
 function buildOrderBy(sort: TransactionSort): SQL[] {
   switch (sort.value) {
     case "latest":
-      return [desc(transactions.date), asc(transactions.id)];
+      return [
+        desc(transactions.date),
+        desc(transactions.createdAt),
+        asc(transactions.id),
+      ];
     case "oldest":
-      return [asc(transactions.date), asc(transactions.id)];
+      return [
+        asc(transactions.date),
+        asc(transactions.createdAt),
+        asc(transactions.id),
+      ];
     case "atoz":
       return [
         asc(sql`lower(${transactions.name})`),
         asc(transactions.name),
         desc(transactions.date),
+        desc(transactions.createdAt),
         asc(transactions.id),
       ];
     case "ztoa":
@@ -49,18 +60,21 @@ function buildOrderBy(sort: TransactionSort): SQL[] {
         desc(sql`lower(${transactions.name})`),
         desc(transactions.name),
         desc(transactions.date),
+        desc(transactions.createdAt),
         asc(transactions.id),
       ];
     case "highest":
       return [
         desc(transactions.amountCents),
         desc(transactions.date),
+        desc(transactions.createdAt),
         asc(transactions.id),
       ];
     case "lowest":
       return [
         asc(transactions.amountCents),
         desc(transactions.date),
+        desc(transactions.createdAt),
         asc(transactions.id),
       ];
   }
@@ -179,6 +193,11 @@ export class DrizzleTransactionRepository implements TransactionRepository {
       conditions.push(eq(transactions.category, query.category.value));
     }
 
+    if (query.dateRange) {
+      conditions.push(gte(transactions.date, query.dateRange.start));
+      conditions.push(lt(transactions.date, query.dateRange.endExclusive));
+    }
+
     const trimmedSearch = query.search?.trim();
     if (trimmedSearch && trimmedSearch.length > 0) {
       const pattern = `%${escapeLikePattern(trimmedSearch)}%`;
@@ -267,7 +286,11 @@ export class DrizzleTransactionRepository implements TransactionRepository {
       .where(
         and(eq(transactions.userId, userId), eq(transactions.recurring, true)),
       )
-      .orderBy(desc(transactions.date), asc(transactions.id));
+      .orderBy(
+        desc(transactions.date),
+        desc(transactions.createdAt),
+        asc(transactions.id),
+      );
 
     return rows.map(TransactionMapper.toDomain);
   }
@@ -312,7 +335,38 @@ export class DrizzleTransactionRepository implements TransactionRepository {
           inArray(transactions.category, categoryValues),
         ),
       )
-      .orderBy(desc(transactions.date), asc(transactions.id));
+      .orderBy(
+        desc(transactions.date),
+        desc(transactions.createdAt),
+        asc(transactions.id),
+      );
+
+    return rows.map(TransactionMapper.toDomain);
+  }
+
+  async findByUserIdAndDateRange(
+    userId: string,
+    start: Date,
+    endExclusive: Date,
+    tx?: TransactionContext,
+  ): Promise<readonly Transaction[]> {
+    const executor = resolveDbClient(this.db, tx);
+
+    const rows = await executor
+      .select()
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, userId),
+          gte(transactions.date, start),
+          lt(transactions.date, endExclusive),
+        ),
+      )
+      .orderBy(
+        desc(transactions.date),
+        desc(transactions.createdAt),
+        asc(transactions.id),
+      );
 
     return rows.map(TransactionMapper.toDomain);
   }

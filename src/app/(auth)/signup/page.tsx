@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getContainer } from "@/infrastructure/container";
 import { SignupForm } from "@/features/identity/presentation";
 
 export const metadata: Metadata = {
@@ -7,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function SignupPage() {
-  return <SignupForm />;
+  return <SignupForm isGoogleAuthEnabled={getContainer().isGoogleAuthEnabled} />;
 }

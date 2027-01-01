@@ -11,12 +11,16 @@ export function PageHeader({ title, action, className }: PageHeaderProps) {
   return (
     <header
       className={cn(
-        "flex min-h-[38px] md:min-h-[56px] items-center justify-between gap-space-200",
-        className
+        "flex min-h-[38px] flex-wrap items-center justify-between gap-space-200 md:min-h-[56px]",
+        className,
       )}
     >
       <h1 className="text-preset-1 text-grey-900">{title}</h1>
-      {action ? <div className="shrink-0">{action}</div> : null}
+      {action ? (
+        <div className="min-w-0 max-w-full has-[[role=group]]:w-full sm:shrink-0 sm:has-[[role=group]]:w-auto">
+          {action}
+        </div>
+      ) : null}
     </header>
   );
 }

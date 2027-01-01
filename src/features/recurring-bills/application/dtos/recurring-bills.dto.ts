@@ -1,5 +1,6 @@
 import type {
   CurrencyCode,
+  FinancialMonthNavigation,
   TransactionCategoryValue,
 } from "@/shared/domain";
 import type {
@@ -12,6 +13,8 @@ export interface ListRecurringBillsInput {
   readonly search?: string;
   readonly sort?: string;
   readonly currencyCode?: string;
+  readonly month?: string;
+  readonly financialMonthStartDay?: number;
 }
 
 export interface RecurringBillDto {
@@ -47,9 +50,11 @@ export interface RecurringBillsListDto {
   readonly bills: readonly RecurringBillDto[];
   readonly summary: RecurringBillsSummaryDto;
   readonly referenceDateIso: string;
+  readonly monthNavigation: FinancialMonthNavigation;
   readonly currencyCode: CurrencyCode;
   readonly appliedFilters: {
     readonly search: string;
     readonly sort: RecurringBillSortValue;
+    readonly month?: string;
   };
 }

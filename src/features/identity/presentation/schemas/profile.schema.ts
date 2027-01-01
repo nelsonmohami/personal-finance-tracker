@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { Currency } from "@/shared/domain";
+import {
+  Currency,
+  MAX_FINANCIAL_MONTH_START_DAY,
+  MIN_FINANCIAL_MONTH_START_DAY,
+} from "@/shared/domain";
 import { USER_MAX_NAME_LENGTH } from "@/features/identity/domain";
 import { ALLOWED_AVATAR_VALUES } from "@/features/identity/application";
 
@@ -34,6 +38,20 @@ export const updateCurrencySchema = z.object({
     }),
 });
 
+export const updateFinancialMonthStartDaySchema = z.object({
+  financialMonthStartDay: z
+    .number()
+    .int("Start day must be a whole number.")
+    .min(
+      MIN_FINANCIAL_MONTH_START_DAY,
+      `Start day must be between ${MIN_FINANCIAL_MONTH_START_DAY} and ${MAX_FINANCIAL_MONTH_START_DAY}.`,
+    )
+    .max(
+      MAX_FINANCIAL_MONTH_START_DAY,
+      `Start day must be between ${MIN_FINANCIAL_MONTH_START_DAY} and ${MAX_FINANCIAL_MONTH_START_DAY}.`,
+    ),
+});
+
 export const changePasswordSchema = z
   .object({
     currentPassword: z.string().min(1, "Current password is required."),
@@ -60,5 +78,8 @@ export const deleteAccountSchema = z.object({
 
 export type UpdateProfileFormValues = z.infer<typeof updateProfileSchema>;
 export type UpdateCurrencyFormValues = z.infer<typeof updateCurrencySchema>;
+export type UpdateFinancialMonthStartDayFormValues = z.infer<
+  typeof updateFinancialMonthStartDaySchema
+>;
 export type ChangePasswordFormValues = z.infer<typeof changePasswordSchema>;
 export type DeleteAccountFormValues = z.infer<typeof deleteAccountSchema>;

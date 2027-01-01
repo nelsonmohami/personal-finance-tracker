@@ -16,6 +16,7 @@ import {
   pots,
   sessions,
   transactions,
+  userEngagementPreferences,
   users,
 } from "@/infrastructure/db/schema";
 import {
@@ -26,7 +27,7 @@ import {
   STARTER_BALANCE,
   STARTER_BUDGETS,
   STARTER_POTS,
-  STARTER_TRANSACTIONS,
+  STARTER_TRANSACTION_COUNT,
 } from "@/infrastructure/seed/starter-dataset";
 import { DrizzleUserSeeder } from "@/infrastructure/seed/user-seeder";
 
@@ -105,9 +106,10 @@ describe.skipIf(shouldSkip)("database-infrastructure PostgreSQL integration", ()
     }
   });
 
-  it("defaults users.currency to ZAR and enforces currency check & unique email constraints", async () => {
+  it("defaults users.currency to ZAR and financial_month_start_day to 1, and enforces check & unique constraints", async () => {
     const user = await createTestUser();
     expect(user.currency).toBe("ZAR");
+    expect(user.financialMonthStartDay).toBe(1);
 
     await expect(
       db.insert(users).values({
@@ -123,6 +125,24 @@ describe.skipIf(shouldSkip)("database-infrastructure PostgreSQL integration", ()
         name: "Invalid Currency",
         email: `invalid-curr-${randomUUID()}@example.test`,
         currency: "JPY",
+      }),
+    ).rejects.toSatisfy((err) => getPgErrorCode(err) === "23514");
+
+    await expect(
+      db.insert(users).values({
+        id: `test-user-${randomUUID()}`,
+        name: "Invalid Start Day Low",
+        email: `invalid-day-low-${randomUUID()}@example.test`,
+        financialMonthStartDay: 0,
+      }),
+    ).rejects.toSatisfy((err) => getPgErrorCode(err) === "23514");
+
+    await expect(
+      db.insert(users).values({
+        id: `test-user-${randomUUID()}`,
+        name: "Invalid Start Day High",
+        email: `invalid-day-high-${randomUUID()}@example.test`,
+        financialMonthStartDay: 29,
       }),
     ).rejects.toSatisfy((err) => getPgErrorCode(err) === "23514");
   });
@@ -312,7 +332,7 @@ describe.skipIf(shouldSkip)("database-infrastructure PostgreSQL integration", ()
     expect(userBalances[0]?.expensesCents).toBe(STARTER_BALANCE.expensesCents);
     expect(userBudgets).toHaveLength(STARTER_BUDGETS.length);
     expect(userPots).toHaveLength(STARTER_POTS.length);
-    expect(userTransactions).toHaveLength(STARTER_TRANSACTIONS.length);
+    expect(userTransactions).toHaveLength(STARTER_TRANSACTION_COUNT);
   });
 
   it("cascades deletion from users to sessions, accounts, balances, transactions, budgets, and pots", async () => {
@@ -332,8 +352,26 @@ describe.skipIf(shouldSkip)("database-infrastructure PostgreSQL integration", ()
       providerId: "credential",
       password: "hashed-password",
     });
+    await db.insert(userEngagementPreferences).values({
+      userId: user.id,
+      onboardingStatus: "completed",
+    });
+
+    await expect(
+      db.insert(userEngagementPreferences).values({
+        userId: (await createTestUser()).id,
+        onboardingStatus: "invalid_status",
+      }),
+    ).rejects.toSatisfy((err) => getPgErrorCode(err) === "23514");
 
     await db.delete(users).where(eq(users.id, user.id));
+
+    expect(
+      await db
+        .select()
+        .from(userEngagementPreferences)
+        .where(eq(userEngagementPreferences.userId, user.id)),
+    ).toHaveLength(0);
 
     expect(
       await db.select().from(sessions).where(eq(sessions.userId, user.id)),

@@ -32,7 +32,7 @@ export function parseSignedTransactionAmount(
   return type === "expense" ? positiveAmount.negate() : positiveAmount;
 }
 
-export function parseTransactionDate(dateIso: string): Date {
+export function parseTransactionDate(dateIso: string, now?: Date): Date {
   const trimmed = dateIso.trim();
   if (trimmed.length === 0) {
     throw new ValidationError("Transaction date is required.", {
@@ -40,11 +40,20 @@ export function parseTransactionDate(dateIso: string): Date {
     });
   }
 
-  const normalized = /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
-    ? `${trimmed}T12:00:00.000Z`
-    : trimmed;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    if (now && trimmed === now.toISOString().slice(0, 10)) {
+      return new Date(now.getTime());
+    }
+    const parsed = new Date(`${trimmed}T12:00:00.000Z`);
+    if (Number.isNaN(parsed.getTime())) {
+      throw new ValidationError("Invalid transaction date.", {
+        date: "Enter a valid date.",
+      });
+    }
+    return parsed;
+  }
 
-  const parsed = new Date(normalized);
+  const parsed = new Date(trimmed);
   if (Number.isNaN(parsed.getTime())) {
     throw new ValidationError("Invalid transaction date.", {
       date: "Enter a valid date.",
@@ -83,8 +92,8 @@ export class CreateTransactionUseCase {
       input.amountDecimal,
       input.type,
     );
-    const date = parseTransactionDate(input.dateIso);
     const now = this.clock.now();
+    const date = parseTransactionDate(input.dateIso, now);
 
     const transaction = Transaction.create({
       id: randomUUID(),

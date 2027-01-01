@@ -16,11 +16,21 @@ export interface UserRepository {
     updatedAt: Date,
     tx?: TransactionContext,
   ): Promise<User>;
+  updateFinancialMonthStartDay(
+    userId: string,
+    financialMonthStartDay: number,
+    updatedAt: Date,
+    tx?: TransactionContext,
+  ): Promise<User>;
   updateProfile(
     userId: string,
     data: UpdateUserProfileData,
     updatedAt: Date,
     tx?: TransactionContext,
   ): Promise<User>;
+  hasCredentialPassword(
+    userId: string,
+    tx?: TransactionContext,
+  ): Promise<boolean>;
   deleteById(id: string, tx?: TransactionContext): Promise<void>;
 }

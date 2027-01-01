@@ -8,10 +8,12 @@ import {
   changePasswordSchema,
   deleteAccountSchema,
   updateCurrencySchema,
+  updateFinancialMonthStartDaySchema,
   updateProfileSchema,
   type ChangePasswordFormValues,
   type DeleteAccountFormValues,
   type UpdateCurrencyFormValues,
+  type UpdateFinancialMonthStartDayFormValues,
   type UpdateProfileFormValues,
 } from "../schemas/profile.schema";
 
@@ -108,6 +110,37 @@ export async function updateCurrencyAction(
     revalidatePath("/transactions");
     revalidatePath("/budgets");
     revalidatePath("/pots");
+    revalidatePath("/recurring-bills");
+    revalidatePath("/profile");
+    return { ok: true };
+  } catch (error) {
+    return mapProfileError(error);
+  }
+}
+
+export async function updateFinancialMonthStartDayAction(
+  values: UpdateFinancialMonthStartDayFormValues,
+): Promise<ProfileActionResult> {
+  const parsed = updateFinancialMonthStartDaySchema.safeParse(values);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      fieldErrors: extractZodErrors(parsed.error.issues),
+    };
+  }
+
+  const container = getContainer();
+  const session = await container.sessionService.requireSession();
+
+  try {
+    await container.updateFinancialMonthStartDayUseCase.execute({
+      userId: session.userId,
+      financialMonthStartDay: parsed.data.financialMonthStartDay,
+    });
+    revalidatePath("/", "layout");
+    revalidatePath("/");
+    revalidatePath("/transactions");
+    revalidatePath("/budgets");
     revalidatePath("/recurring-bills");
     revalidatePath("/profile");
     return { ok: true };

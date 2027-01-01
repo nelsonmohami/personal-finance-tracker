@@ -12,6 +12,7 @@ export interface BalanceSummaryCardsProps {
   readonly incomeCents?: number;
   readonly expensesCents?: number;
   readonly currencySymbol?: string;
+  readonly periodLabel?: string;
 }
 
 export function BalanceSummaryCards({
@@ -22,6 +23,7 @@ export function BalanceSummaryCards({
   incomeCents,
   expensesCents,
   currencySymbol,
+  periodLabel,
 }: BalanceSummaryCardsProps) {
   const [editOpen, setEditOpen] = useState(false);
 
@@ -58,14 +60,18 @@ export function BalanceSummaryCards({
         </div>
 
         <div className="flex flex-col gap-space-150 rounded-xl bg-white p-space-250 text-grey-900 md:p-space-300">
-          <span className="text-preset-4 text-grey-500">Income</span>
+          <span className="text-preset-4 text-grey-500">
+            {periodLabel ? `Income (${periodLabel})` : "Income"}
+          </span>
           <span className="truncate text-preset-1 tabular-nums">
             {formattedIncome}
           </span>
         </div>
 
         <div className="flex flex-col gap-space-150 rounded-xl bg-white p-space-250 text-grey-900 md:p-space-300">
-          <span className="text-preset-4 text-grey-500">Expenses</span>
+          <span className="text-preset-4 text-grey-500">
+            {periodLabel ? `Expenses (${periodLabel})` : "Expenses"}
+          </span>
           <span className="truncate text-preset-1 tabular-nums">
             {formattedExpenses}
           </span>

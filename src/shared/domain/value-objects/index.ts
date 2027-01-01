@@ -5,6 +5,15 @@ export {
   type CurrencyMetadata,
 } from "./currency";
 export {
+  FinancialMonth,
+  MIN_FINANCIAL_MONTH_START_DAY,
+  MAX_FINANCIAL_MONTH_START_DAY,
+  DEFAULT_FINANCIAL_MONTH_START_DAY,
+  assertValidFinancialMonthStartDay,
+  type FinancialMonthNavigation,
+  type ResolvedFinancialMonth,
+} from "./financial-month";
+export {
   Money,
   type MoneyDecimalOptions,
   type MoneyFormatOptions,

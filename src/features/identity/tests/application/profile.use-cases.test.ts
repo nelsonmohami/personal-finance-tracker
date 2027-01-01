@@ -180,4 +180,34 @@ describe("Profile & settings use cases", () => {
 
     expect(await userRepo.findById(user.id)).not.toBeNull();
   });
+
+  it("reports hasPassword accurately for credential and OAuth-only accounts", async () => {
+    const clock = new FixedClock(NOW);
+    const userRepo = new InMemoryUserRepository();
+    const authService = new FakeAuthService(userRepo, clock);
+
+    const { user: credentialUser } = await authService.registerWithEmailPassword(
+      {
+        name: "Password User",
+        email: "pw@example.com",
+        password: "Password123!",
+        currency: "ZAR",
+      },
+    );
+
+    const { user: oauthUser } = await authService.registerWithEmailPassword({
+      name: "Google User",
+      email: "google@example.com",
+      password: "Password123!",
+      currency: "ZAR",
+    });
+    userRepo.setHasCredentialPassword(oauthUser.id, false);
+
+    const getProfile = new GetUserProfileUseCase(userRepo, DEMO_EMAIL);
+
+    expect((await getProfile.execute(credentialUser.id)).hasPassword).toBe(
+      true,
+    );
+    expect((await getProfile.execute(oauthUser.id)).hasPassword).toBe(false);
+  });
 });

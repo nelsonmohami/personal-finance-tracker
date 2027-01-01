@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type {
+  Clock,
   TransactionContext,
   UnitOfWork,
-} from "@/shared/application/ports/unit-of-work";
+} from "@/shared/application/ports";
 import type { UserSeederPort } from "@/shared/application/ports/user-seeder.port";
 import type { Database } from "@/infrastructure/db/client";
+import { SystemClock } from "@/infrastructure/db/system-clock";
 import {
   accountBalances,
   budgets,
@@ -17,13 +19,14 @@ import {
   STARTER_BALANCE,
   STARTER_BUDGETS,
   STARTER_POTS,
-  STARTER_TRANSACTIONS,
+  buildStarterTransactions,
 } from "./starter-dataset";
 
 export class DrizzleUserSeeder implements UserSeederPort {
   constructor(
     private readonly db: Database,
     private readonly unitOfWork: UnitOfWork,
+    private readonly clock: Clock = new SystemClock(),
   ) {}
 
   async seedStarterData(
@@ -87,13 +90,16 @@ export class DrizzleUserSeeder implements UserSeederPort {
       return;
     }
 
-    await executor.insert(accountBalances).values({
-      id: randomUUID(),
-      userId,
-      currentCents: initialBalanceCents,
-      incomeCents: 0,
-      expensesCents: 0,
-    });
+    await executor
+      .insert(accountBalances)
+      .values({
+        id: randomUUID(),
+        userId,
+        currentCents: initialBalanceCents,
+        incomeCents: 0,
+        expensesCents: 0,
+      })
+      .onConflictDoNothing({ target: accountBalances.userId });
   }
 
   private async resetWithinTransaction(
@@ -174,8 +180,9 @@ export class DrizzleUserSeeder implements UserSeederPort {
       })),
     );
 
+    const starterTransactions = buildStarterTransactions(this.clock.now());
     await executor.insert(transactions).values(
-      STARTER_TRANSACTIONS.map((transaction) => ({
+      starterTransactions.map((transaction) => ({
         id: randomUUID(),
         userId,
         avatar: transaction.avatar,

@@ -1,11 +1,11 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import {
   Currency,
   NotFoundError,
   type TransactionContext,
 } from "@/shared/domain";
 import type { Database } from "@/infrastructure/db/client";
-import { users } from "@/infrastructure/db/schema";
+import { accounts, users } from "@/infrastructure/db/schema";
 import { resolveDbClient } from "@/infrastructure/db/unit-of-work";
 import type {
   Email,
@@ -75,6 +75,31 @@ export class DrizzleUserRepository implements UserRepository {
     return UserMapper.toDomain(updated);
   }
 
+  async updateFinancialMonthStartDay(
+    userId: string,
+    financialMonthStartDay: number,
+    updatedAt: Date,
+    tx?: TransactionContext,
+  ): Promise<User> {
+    const executor = resolveDbClient(this.db, tx);
+
+    const rows = await executor
+      .update(users)
+      .set({
+        financialMonthStartDay,
+        updatedAt,
+      })
+      .where(eq(users.id, userId))
+      .returning();
+
+    const updated = rows[0];
+    if (!updated) {
+      throw new NotFoundError("User account not found.", { userId });
+    }
+
+    return UserMapper.toDomain(updated);
+  }
+
   async updateProfile(
     userId: string,
     data: UpdateUserProfileData,
@@ -99,6 +124,27 @@ export class DrizzleUserRepository implements UserRepository {
     }
 
     return UserMapper.toDomain(updated);
+  }
+
+  async hasCredentialPassword(
+    userId: string,
+    tx?: TransactionContext,
+  ): Promise<boolean> {
+    const executor = resolveDbClient(this.db, tx);
+
+    const rows = await executor
+      .select({ id: accounts.id })
+      .from(accounts)
+      .where(
+        and(
+          eq(accounts.userId, userId),
+          eq(accounts.providerId, "credential"),
+          isNotNull(accounts.password),
+        ),
+      )
+      .limit(1);
+
+    return rows.length > 0;
   }
 
   async deleteById(id: string, tx?: TransactionContext): Promise<void> {

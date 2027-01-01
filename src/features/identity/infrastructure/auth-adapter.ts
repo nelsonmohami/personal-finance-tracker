@@ -3,6 +3,7 @@ import { APIError } from "better-auth";
 import {
   ConflictError,
   Currency,
+  DEFAULT_FINANCIAL_MONTH_START_DAY,
   UnauthorizedError,
   ValidationError,
 } from "@/shared/domain";
@@ -23,6 +24,7 @@ function toDomainUser(rawUser: {
   name: string;
   email: string;
   currency?: string | null;
+  financialMonthStartDay?: number | null;
   createdAt?: Date | string;
   updatedAt?: Date | string;
 }): User {
@@ -46,6 +48,8 @@ function toDomainUser(rawUser: {
     currency: rawUser.currency
       ? Currency.fromCode(rawUser.currency)
       : Currency.default(),
+    financialMonthStartDay:
+      rawUser.financialMonthStartDay ?? DEFAULT_FINANCIAL_MONTH_START_DAY,
     createdAt,
     updatedAt,
   });
@@ -177,6 +181,10 @@ export class BetterAuthAdapter implements AuthServicePort, SessionServicePort {
       email: Email.create(sessionData.user.email).value,
       image: sessionData.user.image ?? null,
       currency: currency.code,
+      financialMonthStartDay:
+        typeof sessionData.user.financialMonthStartDay === "number"
+          ? sessionData.user.financialMonthStartDay
+          : DEFAULT_FINANCIAL_MONTH_START_DAY,
     };
   }
 

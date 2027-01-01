@@ -66,6 +66,10 @@ function compareByTieBreaker(a: Transaction, b: Transaction): number {
   if (dateDiff !== 0) {
     return dateDiff;
   }
+  const createdDiff = b.createdAt.getTime() - a.createdAt.getTime();
+  if (createdDiff !== 0) {
+    return createdDiff;
+  }
   return a.id.localeCompare(b.id);
 }
 
@@ -77,11 +81,19 @@ function compareTransactions(
   switch (sort.value) {
     case "latest": {
       const diff = b.date.getTime() - a.date.getTime();
-      return diff !== 0 ? diff : a.id.localeCompare(b.id);
+      if (diff !== 0) {
+        return diff;
+      }
+      const createdDiff = b.createdAt.getTime() - a.createdAt.getTime();
+      return createdDiff !== 0 ? createdDiff : a.id.localeCompare(b.id);
     }
     case "oldest": {
       const diff = a.date.getTime() - b.date.getTime();
-      return diff !== 0 ? diff : a.id.localeCompare(b.id);
+      if (diff !== 0) {
+        return diff;
+      }
+      const createdDiff = a.createdAt.getTime() - b.createdAt.getTime();
+      return createdDiff !== 0 ? createdDiff : a.id.localeCompare(b.id);
     }
     case "atoz": {
       const diff = a.name.localeCompare(b.name, undefined, {
@@ -212,6 +224,15 @@ export class InMemoryTransactionRepository implements TransactionRepository {
       if (query.category && !tx.category.equals(query.category)) {
         return false;
       }
+      if (query.dateRange) {
+        const ts = tx.date.getTime();
+        if (
+          ts < query.dateRange.start.getTime() ||
+          ts >= query.dateRange.endExclusive.getTime()
+        ) {
+          return false;
+        }
+      }
       if (query.search && !matchesSearch(tx, query.search, query.currency)) {
         return false;
       }
@@ -293,6 +314,27 @@ export class InMemoryTransactionRepository implements TransactionRepository {
 
     return this.items
       .filter((tx) => tx.userId === userId && allowed.has(tx.category.value))
+      .sort(compareByTieBreaker)
+      .map(cloneTransaction);
+  }
+
+  async findByUserIdAndDateRange(
+    userId: string,
+    start: Date,
+    endExclusive: Date,
+    _tx?: TransactionContext,
+  ): Promise<readonly Transaction[]> {
+    void _tx;
+    const startTs = start.getTime();
+    const endTs = endExclusive.getTime();
+
+    return this.items
+      .filter(
+        (tx) =>
+          tx.userId === userId &&
+          tx.date.getTime() >= startTs &&
+          tx.date.getTime() < endTs,
+      )
       .sort(compareByTieBreaker)
       .map(cloneTransaction);
   }

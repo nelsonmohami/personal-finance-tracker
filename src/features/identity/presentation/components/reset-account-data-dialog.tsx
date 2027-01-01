@@ -51,7 +51,7 @@ export function ResetAccountDataDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-xl bg-white p-space-300 sm:max-w-[560px] md:p-space-400">
+      <DialogContent>
         <DialogHeader className="gap-space-200 text-left">
           <DialogTitle className="text-preset-1 text-grey-900">
             Reset Financial Data?

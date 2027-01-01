@@ -23,6 +23,7 @@ export interface TransactionsPaginationProps {
   readonly search: string;
   readonly category: TransactionCategoryFilter;
   readonly sort: TransactionSortValue;
+  readonly month?: string;
 }
 
 export function TransactionsPagination({
@@ -30,6 +31,7 @@ export function TransactionsPagination({
   search,
   category,
   sort,
+  month,
 }: TransactionsPaginationProps) {
   const pathname = usePathname();
 
@@ -42,6 +44,7 @@ export function TransactionsPagination({
       search,
       category,
       sort,
+      month,
       page: targetPage,
     });
 

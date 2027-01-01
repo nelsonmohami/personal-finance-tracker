@@ -12,6 +12,7 @@ export class UserMapper {
       email: Email.create(row.email),
       image: row.image ?? null,
       currency: Currency.fromCode(row.currency),
+      financialMonthStartDay: row.financialMonthStartDay,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     });

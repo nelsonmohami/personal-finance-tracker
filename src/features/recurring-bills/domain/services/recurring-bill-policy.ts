@@ -1,7 +1,10 @@
 import {
+  DEFAULT_FINANCIAL_MONTH_START_DAY,
+  FinancialMonth,
   Money,
   TransactionCategory,
   ValidationError,
+  assertValidFinancialMonthStartDay,
 } from "@/shared/domain";
 import { RecurringBill } from "../entities/recurring-bill";
 import { BillStatus } from "../value-objects/bill-status";
@@ -35,10 +38,21 @@ function isNewerOccurrence(
   return candidate.id.localeCompare(current.id) < 0;
 }
 
+function cycleDayOffset(day: number, startDay: number): number {
+  if (startDay <= 1) {
+    return day;
+  }
+  return day >= startDay ? day - startDay : 31 - startDay + day;
+}
+
 export const RecurringBillStatusPolicy = Object.freeze({
   DUE_SOON_WINDOW_DAYS: 5,
 
-  classifyDueDay(dueDay: number, referenceDay: number): BillStatus {
+  classifyDueDay(
+    dueDay: number,
+    referenceDay: number,
+    startDay: number = DEFAULT_FINANCIAL_MONTH_START_DAY,
+  ): BillStatus {
     if (!Number.isSafeInteger(dueDay) || dueDay < 1 || dueDay > 31) {
       throw new ValidationError(
         `Invalid dueDay: ${String(dueDay)}. Expected an integer between 1 and 31.`,
@@ -57,11 +71,15 @@ export const RecurringBillStatusPolicy = Object.freeze({
       );
     }
 
-    if (dueDay <= referenceDay) {
+    const validStartDay = assertValidFinancialMonthStartDay(startDay);
+    const duePos = cycleDayOffset(dueDay, validStartDay);
+    const refPos = cycleDayOffset(referenceDay, validStartDay);
+
+    if (duePos <= refPos) {
       return BillStatus.paid();
     }
 
-    if (dueDay <= referenceDay + RecurringBillStatusPolicy.DUE_SOON_WINDOW_DAYS) {
+    if (duePos <= refPos + RecurringBillStatusPolicy.DUE_SOON_WINDOW_DAYS) {
       return BillStatus.dueSoon();
     }
 
@@ -71,6 +89,7 @@ export const RecurringBillStatusPolicy = Object.freeze({
   evaluate(
     transactions: readonly RecurringTransactionInput[],
     referenceDate: Date,
+    startDay: number = DEFAULT_FINANCIAL_MONTH_START_DAY,
   ): readonly RecurringBill[] {
     if (
       !(referenceDate instanceof Date) ||
@@ -81,6 +100,7 @@ export const RecurringBillStatusPolicy = Object.freeze({
       });
     }
 
+    const validStartDay = assertValidFinancialMonthStartDay(startDay);
     const latestByVendor = new Map<string, RecurringTransactionInput>();
 
     for (const tx of transactions) {
@@ -107,6 +127,7 @@ export const RecurringBillStatusPolicy = Object.freeze({
       const status = RecurringBillStatusPolicy.classifyDueDay(
         dueDay,
         referenceDay,
+        validStartDay,
       );
 
       bills.push(
@@ -118,6 +139,47 @@ export const RecurringBillStatusPolicy = Object.freeze({
           amount: latest.amount.abs(),
           dueDay,
           status,
+          latestTransactionDate: latest.date,
+        }),
+      );
+    }
+
+    return Object.freeze(bills);
+  },
+
+  evaluateHistoricalPeriod(
+    transactions: readonly RecurringTransactionInput[],
+    period: FinancialMonth,
+  ): readonly RecurringBill[] {
+    const latestByVendor = new Map<string, RecurringTransactionInput>();
+
+    for (const tx of transactions) {
+      if (!tx.recurring || !period.contains(tx.date)) {
+        continue;
+      }
+
+      const vendorKey = tx.name.trim().toLowerCase();
+      if (vendorKey.length === 0) {
+        continue;
+      }
+
+      const existing = latestByVendor.get(vendorKey);
+      if (!existing || isNewerOccurrence(tx, existing)) {
+        latestByVendor.set(vendorKey, tx);
+      }
+    }
+
+    const bills: RecurringBill[] = [];
+    for (const latest of latestByVendor.values()) {
+      bills.push(
+        RecurringBill.create({
+          id: latest.id,
+          name: latest.name,
+          avatar: latest.avatar,
+          category: latest.category,
+          amount: latest.amount.abs(),
+          dueDay: latest.date.getUTCDate(),
+          status: BillStatus.paid(),
           latestTransactionDate: latest.date,
         }),
       );

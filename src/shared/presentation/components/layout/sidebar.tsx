@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -14,7 +14,13 @@ export interface NavUserSummary {
   readonly image?: string | null;
 }
 
-export function Sidebar({ user }: { user?: NavUserSummary } = {}) {
+export function Sidebar({
+  user,
+  alertsSlot,
+}: {
+  user?: NavUserSummary;
+  alertsSlot?: ReactNode;
+} = {}) {
   const pathname = usePathname();
   const [isMinimized, setIsMinimized] = useState(false);
 
@@ -107,13 +113,14 @@ export function Sidebar({ user }: { user?: NavUserSummary } = {}) {
         </ul>
       </nav>
 
-      {/* Footer Actions: Profile & Minimize / Expand Toggle */}
+      {/* Footer Actions: Alerts, Profile & Minimize / Expand Toggle */}
       <div
         className={cn(
           "mt-auto flex flex-col gap-space-50",
           isMinimized ? "pr-space-100" : "pr-space-300"
         )}
       >
+        {alertsSlot}
         <Link
           href="/profile"
           aria-current={isNavItemActive(pathname, "/profile") ? "page" : undefined}

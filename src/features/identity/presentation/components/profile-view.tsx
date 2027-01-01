@@ -1,22 +1,25 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { LogOut, RotateCcw, ShieldAlert, Trash2 } from "lucide-react";
 import { PageHeader } from "@/shared/presentation/components/layout/page-header";
 import { useNavigationProgress } from "@/shared/presentation/components/layout/navigation-progress-bar";
+import { PageActionButton } from "@/shared/presentation/components/ui/page-action-button";
 import type { UserProfileDto } from "@/features/identity/application";
 import { logoutAction } from "../actions/auth.actions";
 import { CurrencyPreferenceCard } from "./currency-preference-card";
 import { DeleteAccountDialog } from "./delete-account-dialog";
+import { FinancialMonthCard } from "./financial-month-card";
 import { ProfileDetailsCard } from "./profile-details-card";
 import { ResetAccountDataDialog } from "./reset-account-data-dialog";
 import { SecurityCard } from "./security-card";
 
 export interface ProfileViewProps {
   readonly profile: UserProfileDto;
+  readonly engagementCard?: ReactNode;
 }
 
-export function ProfileView({ profile }: ProfileViewProps) {
+export function ProfileView({ profile, engagementCard }: ProfileViewProps) {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
   const [isSigningOut, startSignOut] = useTransition();
@@ -38,15 +41,13 @@ export function ProfileView({ profile }: ProfileViewProps) {
       <PageHeader
         title="Profile"
         action={
-          <button
-            type="button"
+          <PageActionButton
+            variant="outline"
+            icon={<LogOut className="size-4" />}
+            label={isSigningOut ? "Signing Out..." : "Sign Out"}
             disabled={isSigningOut}
             onClick={handleSignOut}
-            className="inline-flex h-[48px] items-center justify-center gap-space-150 rounded-lg border border-beige-500 bg-white px-space-250 text-preset-4-bold text-grey-900 transition-colors hover:border-grey-900 hover:bg-beige-100/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-grey-900 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <LogOut className="size-4" aria-hidden="true" />
-            <span>{isSigningOut ? "Signing Out..." : "Sign Out"}</span>
-          </button>
+          />
         }
       />
 
@@ -55,9 +56,11 @@ export function ProfileView({ profile }: ProfileViewProps) {
           <div className="flex flex-col gap-space-300">
             <ProfileDetailsCard profile={profile} />
             <CurrencyPreferenceCard profile={profile} />
+            <FinancialMonthCard profile={profile} />
           </div>
 
           <div className="flex flex-col gap-space-300">
+            {engagementCard}
             <SecurityCard profile={profile} />
 
             {/* Danger Zone */}

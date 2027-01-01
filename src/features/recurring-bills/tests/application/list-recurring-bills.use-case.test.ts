@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { ValidationError } from "@/shared/domain";
 import { FixedClock } from "@/shared/tests/fakes";
-import { STARTER_TRANSACTIONS } from "@/infrastructure/seed/starter-dataset";
+import { buildStarterTransactions } from "@/infrastructure/seed/starter-dataset";
 import {
   buildTransaction,
   InMemoryTransactionRepository,
@@ -22,8 +22,11 @@ describe("ListRecurringBillsUseCase", () => {
   });
 
   function seedStarterTransactions(userId = "user-1") {
+    const starterTxs = buildStarterTransactions(
+      new Date("2024-08-19T14:23:11.000Z"),
+    );
     repo.seed(
-      ...STARTER_TRANSACTIONS.map((tx, index) =>
+      ...starterTxs.map((tx, index) =>
         buildTransaction({
           id: `starter-${index + 1}`,
           userId,

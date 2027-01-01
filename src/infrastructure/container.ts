@@ -30,6 +30,7 @@ import {
   DeletePotUseCase,
   DepositToPotUseCase,
   ListPotsUseCase,
+  TransferBetweenPotsUseCase,
   UpdatePotUseCase,
   WithdrawFromPotUseCase,
 } from "@/features/pots/application";
@@ -45,6 +46,13 @@ import type { BudgetRepository } from "@/features/budgets/domain";
 import { DrizzleBudgetRepository } from "@/features/budgets/infrastructure";
 import { GetDashboardOverviewUseCase } from "@/features/overview/application";
 import {
+  GetEngagementSummaryUseCase,
+  UpdateEngagementPreferencesUseCase,
+  UpdateOnboardingStatusUseCase,
+} from "@/features/engagement/application";
+import type { EngagementPreferencesRepository } from "@/features/engagement/domain";
+import { DrizzleEngagementPreferencesRepository } from "@/features/engagement/infrastructure";
+import {
   ChangePasswordUseCase,
   DeleteAccountUseCase,
   GetUserProfileUseCase,
@@ -54,6 +62,7 @@ import {
   RegisterUserUseCase,
   ResetAccountDataUseCase,
   UpdateCurrencyPreferenceUseCase,
+  UpdateFinancialMonthStartDayUseCase,
   UpdateProfileUseCase,
   type AuthServicePort,
   type SessionServicePort,
@@ -63,6 +72,7 @@ import {
   BetterAuthAdapter,
   DrizzleUserRepository,
   createBetterAuth,
+  isGoogleAuthConfigured,
   type BetterAuthInstance,
 } from "@/features/identity/infrastructure";
 
@@ -95,13 +105,19 @@ export interface AppContainer {
   readonly deletePotUseCase: DeletePotUseCase;
   readonly depositToPotUseCase: DepositToPotUseCase;
   readonly withdrawFromPotUseCase: WithdrawFromPotUseCase;
+  readonly transferBetweenPotsUseCase: TransferBetweenPotsUseCase;
   readonly budgetRepository: BudgetRepository;
   readonly createBudgetUseCase: CreateBudgetUseCase;
   readonly updateBudgetUseCase: UpdateBudgetUseCase;
   readonly deleteBudgetUseCase: DeleteBudgetUseCase;
   readonly getBudgetsSummaryUseCase: GetBudgetsSummaryUseCase;
   readonly getDashboardOverviewUseCase: GetDashboardOverviewUseCase;
+  readonly engagementPreferencesRepository: EngagementPreferencesRepository;
+  readonly getEngagementSummaryUseCase: GetEngagementSummaryUseCase;
+  readonly updateEngagementPreferencesUseCase: UpdateEngagementPreferencesUseCase;
+  readonly updateOnboardingStatusUseCase: UpdateOnboardingStatusUseCase;
   readonly auth: BetterAuthInstance;
+  readonly isGoogleAuthEnabled: boolean;
   readonly authRouteHandlers: AuthRouteHandlers;
   readonly userRepository: UserRepository;
   readonly authService: AuthServicePort;
@@ -111,6 +127,7 @@ export interface AppContainer {
   readonly loginDemoUseCase: LoginDemoUseCase;
   readonly logoutUserUseCase: LogoutUserUseCase;
   readonly updateCurrencyPreferenceUseCase: UpdateCurrencyPreferenceUseCase;
+  readonly updateFinancialMonthStartDayUseCase: UpdateFinancialMonthStartDayUseCase;
   readonly getUserProfileUseCase: GetUserProfileUseCase;
   readonly updateProfileUseCase: UpdateProfileUseCase;
   readonly changePasswordUseCase: ChangePasswordUseCase;
@@ -130,6 +147,7 @@ export interface CreateContainerOverrides {
   readonly listRecurringBillsUseCase?: ListRecurringBillsUseCase;
   readonly potRepository?: PotRepository;
   readonly budgetRepository?: BudgetRepository;
+  readonly engagementPreferencesRepository?: EngagementPreferencesRepository;
   readonly auth?: BetterAuthInstance;
   readonly userRepository?: UserRepository;
   readonly authService?: AuthServicePort;
@@ -149,7 +167,7 @@ export function createContainer(
   const unitOfWork = overrides.unitOfWork ?? new DrizzleUnitOfWork(db);
   const clock = overrides.clock ?? new SystemClock();
   const userSeeder =
-    overrides.userSeeder ?? new DrizzleUserSeeder(db, unitOfWork);
+    overrides.userSeeder ?? new DrizzleUserSeeder(db, unitOfWork, clock);
 
   const accountBalanceRepository =
     overrides.accountBalanceRepository ??
@@ -166,7 +184,7 @@ export function createContainer(
     overrides.transactionRepository ?? new DrizzleTransactionRepository(db);
   const listTransactionsUseCase =
     overrides.listTransactionsUseCase ??
-    new ListTransactionsUseCase(transactionRepository);
+    new ListTransactionsUseCase(transactionRepository, clock);
   const createTransactionUseCase = new CreateTransactionUseCase(
     transactionRepository,
     accountBalanceRepository,
@@ -190,18 +208,19 @@ export function createContainer(
     pdfTextExtractor,
     clock,
   );
+  const potRepository =
+    overrides.potRepository ?? new DrizzlePotRepository(db);
   const importTransactionsUseCase = new ImportTransactionsUseCase(
     transactionRepository,
     accountBalanceRepository,
     unitOfWork,
     clock,
+    potRepository,
   );
   const listRecurringBillsUseCase =
     overrides.listRecurringBillsUseCase ??
     new ListRecurringBillsUseCase(transactionRepository, clock);
 
-  const potRepository =
-    overrides.potRepository ?? new DrizzlePotRepository(db);
   const listPotsUseCase = new ListPotsUseCase(potRepository);
   const createPotUseCase = new CreatePotUseCase(potRepository, clock);
   const updatePotUseCase = new UpdatePotUseCase(potRepository, clock);
@@ -216,10 +235,18 @@ export function createContainer(
     accountBalanceRepository,
     unitOfWork,
     clock,
+    transactionRepository,
   );
   const withdrawFromPotUseCase = new WithdrawFromPotUseCase(
     potRepository,
     accountBalanceRepository,
+    unitOfWork,
+    clock,
+    transactionRepository,
+  );
+  const transferBetweenPotsUseCase = new TransferBetweenPotsUseCase(
+    potRepository,
+    transactionRepository,
     unitOfWork,
     clock,
   );
@@ -240,9 +267,37 @@ export function createContainer(
     listTransactionsUseCase,
     getBudgetsSummaryUseCase,
     listRecurringBillsUseCase,
+    transactionRepository,
   );
 
-  const auth = overrides.auth ?? createBetterAuth(db);
+  const engagementPreferencesRepository =
+    overrides.engagementPreferencesRepository ??
+    new DrizzleEngagementPreferencesRepository(db);
+  const getEngagementSummaryUseCase = new GetEngagementSummaryUseCase(
+    engagementPreferencesRepository,
+    transactionRepository,
+    budgetRepository,
+    potRepository,
+    clock,
+  );
+  const updateEngagementPreferencesUseCase =
+    new UpdateEngagementPreferencesUseCase(
+      engagementPreferencesRepository,
+      clock,
+    );
+  const updateOnboardingStatusUseCase = new UpdateOnboardingStatusUseCase(
+    engagementPreferencesRepository,
+    clock,
+  );
+
+  const isGoogleAuthEnabled = isGoogleAuthConfigured();
+  const auth =
+    overrides.auth ??
+    createBetterAuth(db, {
+      onOAuthAccountCreated: async (userId) => {
+        await userSeeder.initializeEmptyAccount(userId, 0);
+      },
+    });
   const authRouteHandlers = toNextJsHandler(auth);
   const betterAuthAdapter = new BetterAuthAdapter(auth);
 
@@ -270,6 +325,12 @@ export function createContainer(
     userRepository,
     clock,
   );
+  const updateFinancialMonthStartDayUseCase =
+    new UpdateFinancialMonthStartDayUseCase(
+      userRepository,
+      clock,
+      DEFAULT_DEMO_ACCOUNT.email,
+    );
   const getUserProfileUseCase = new GetUserProfileUseCase(
     userRepository,
     DEFAULT_DEMO_ACCOUNT.email,
@@ -320,13 +381,19 @@ export function createContainer(
     deletePotUseCase,
     depositToPotUseCase,
     withdrawFromPotUseCase,
+    transferBetweenPotsUseCase,
     budgetRepository,
     createBudgetUseCase,
     updateBudgetUseCase,
     deleteBudgetUseCase,
     getBudgetsSummaryUseCase,
     getDashboardOverviewUseCase,
+    engagementPreferencesRepository,
+    getEngagementSummaryUseCase,
+    updateEngagementPreferencesUseCase,
+    updateOnboardingStatusUseCase,
     auth,
+    isGoogleAuthEnabled,
     authRouteHandlers,
     userRepository,
     authService,
@@ -336,6 +403,7 @@ export function createContainer(
     loginDemoUseCase,
     logoutUserUseCase,
     updateCurrencyPreferenceUseCase,
+    updateFinancialMonthStartDayUseCase,
     getUserProfileUseCase,
     updateProfileUseCase,
     changePasswordUseCase,

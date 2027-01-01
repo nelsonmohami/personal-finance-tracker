@@ -10,8 +10,7 @@ import {
   STARTER_BALANCE,
   STARTER_BUDGETS,
   STARTER_POTS,
-  STARTER_REFERENCE_DATE,
-  STARTER_TRANSACTIONS,
+  buildStarterTransactions,
 } from "@/infrastructure/seed/starter-dataset";
 
 describe("starter-dataset domain invariants", () => {
@@ -56,50 +55,62 @@ describe("starter-dataset domain invariants", () => {
     }
   });
 
-  it("covers all 10 canonical categories and resolves ReferenceDatePolicy to 2024-08-19T14:23:11Z", () => {
+  it("generates dynamic 3-month transactions covering all 10 categories with latest timestamp at anchor", () => {
+    const anchor = new Date("2027-01-19T14:23:11.000Z");
+    const txs = buildStarterTransactions(anchor);
     const seenCategories = new Set<string>();
-    let latestDate = STARTER_TRANSACTIONS[0]!.date;
+    let latestDate = txs[0]!.date;
+    let earliestDate = txs[0]!.date;
 
-    for (const tx of STARTER_TRANSACTIONS) {
+    for (const tx of txs) {
       expect(TransactionCategory.create(tx.category).value).toBe(tx.category);
       expect(Money.fromCents(tx.amountCents).cents).toBe(tx.amountCents);
       expect(Number.isNaN(tx.date.getTime())).toBe(false);
+      expect(tx.date.getTime()).toBeLessThanOrEqual(anchor.getTime());
       seenCategories.add(tx.category);
       if (tx.date.getTime() > latestDate.getTime()) {
         latestDate = tx.date;
       }
+      if (tx.date.getTime() < earliestDate.getTime()) {
+        earliestDate = tx.date;
+      }
     }
 
-    expect(seenCategories.size).toBe(TRANSACTION_CATEGORIES.length);
-    for (const category of TRANSACTION_CATEGORIES) {
+    const spendingCategories = TRANSACTION_CATEGORIES.filter((c) => c !== "Pots");
+    expect(seenCategories.size).toBe(spendingCategories.length);
+    for (const category of spendingCategories) {
       expect(seenCategories.has(category)).toBe(true);
     }
 
     const resolved = ReferenceDatePolicy.resolve(
       latestDate,
-      new Date("2026-12-14T00:00:00.000Z"),
+      new Date("2027-01-20T00:00:00.000Z"),
     );
-    expect(resolved.toISOString()).toBe(STARTER_REFERENCE_DATE.toISOString());
-    expect(resolved.toISOString()).toBe("2024-08-19T14:23:11.000Z");
+    expect(resolved.toISOString()).toBe(anchor.toISOString());
+
+    // Earliest seeded transaction is in monthOffset = -2 (November 2026 for Jan 2027 anchor)
+    expect(earliestDate.getUTCFullYear()).toBe(2026);
+    expect(earliestDate.getUTCMonth()).toBe(10); // November (0-indexed)
   });
 
-  it("includes multi-month recurring bills spanning Paid, Due Soon, and Upcoming relative to day 19", () => {
-    const sparkBills = STARTER_TRANSACTIONS.filter(
+  it("includes multi-month recurring bills spanning Paid, Due Soon, and Upcoming relative to anchor", () => {
+    const anchor = new Date("2027-01-19T14:23:11.000Z");
+    const txs = buildStarterTransactions(anchor);
+
+    const sparkBills = txs.filter(
       (tx) => tx.recurring && tx.name === "Spark Electric Solutions",
     );
     expect(sparkBills).toHaveLength(3);
     expect(sparkBills.map((b) => b.date.toISOString().slice(0, 10))).toEqual([
-      "2024-08-02",
-      "2024-07-02",
-      "2024-06-02",
+      "2027-01-02",
+      "2026-12-02",
+      "2026-11-02",
     ]);
 
     const recurringDays = new Set(
-      STARTER_TRANSACTIONS.filter((tx) => tx.recurring).map((tx) =>
-        tx.date.getUTCDate(),
-      ),
+      txs.filter((tx) => tx.recurring).map((tx) => tx.date.getUTCDate()),
     );
-    const referenceDay = STARTER_REFERENCE_DATE.getUTCDate(); // 19
+    const referenceDay = anchor.getUTCDate(); // 19
     expect(Array.from(recurringDays).some((d) => d <= referenceDay)).toBe(true); // Paid
     expect(
       Array.from(recurringDays).some(
@@ -109,5 +120,14 @@ describe("starter-dataset domain invariants", () => {
     expect(Array.from(recurringDays).some((d) => d > referenceDay + 5)).toBe(
       true,
     ); // Upcoming
+  });
+
+  it("never produces future-dated transactions even on the 1st of a month", () => {
+    const anchor = new Date("2027-03-01T08:00:00.000Z");
+    const txs = buildStarterTransactions(anchor);
+
+    for (const tx of txs) {
+      expect(tx.date.getTime()).toBeLessThanOrEqual(anchor.getTime());
+    }
   });
 });

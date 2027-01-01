@@ -11,6 +11,7 @@ export const TRANSACTION_CATEGORIES = [
   "Lifestyle",
   "Shopping",
   "General",
+  "Pots",
 ] as const;
 
 export type TransactionCategoryValue = (typeof TRANSACTION_CATEGORIES)[number];

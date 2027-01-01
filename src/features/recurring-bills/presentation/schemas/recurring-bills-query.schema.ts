@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FinancialMonth } from "@/shared/domain";
 import {
   RECURRING_BILL_SORT_VALUES,
   RecurringBillSort,
@@ -13,6 +14,7 @@ export type RawRecurringBillsSearchParams = Record<
 export interface ParsedRecurringBillsQuery {
   readonly search: string;
   readonly sort: RecurringBillSortValue;
+  readonly month?: string;
 }
 
 const VALID_SORTS = new Set<string>(RECURRING_BILL_SORT_VALUES);
@@ -39,6 +41,13 @@ const recurringBillsQuerySchema = z.object({
       }
       return RecurringBillSort.DEFAULT_VALUE;
     }),
+  month: z
+    .string()
+    .optional()
+    .transform((value): string | undefined => {
+      const trimmed = (value ?? "").trim();
+      return FinancialMonth.isValidKey(trimmed) ? trimmed : undefined;
+    }),
 });
 
 export function parseRecurringBillsSearchParams(
@@ -47,6 +56,7 @@ export function parseRecurringBillsSearchParams(
   return recurringBillsQuerySchema.parse({
     search: pickFirst(raw.search),
     sort: pickFirst(raw.sort),
+    month: pickFirst(raw.month),
   });
 }
 
@@ -55,6 +65,7 @@ export function buildRecurringBillsHref(
   params: {
     readonly search?: string;
     readonly sort?: RecurringBillSortValue;
+    readonly month?: string;
   },
 ): string {
   const query = new URLSearchParams();
@@ -65,6 +76,9 @@ export function buildRecurringBillsHref(
   }
   if (params.sort && params.sort !== RecurringBillSort.DEFAULT_VALUE) {
     query.set("sort", params.sort);
+  }
+  if (params.month && params.month.trim().length > 0) {
+    query.set("month", params.month.trim());
   }
 
   const serialized = query.toString();

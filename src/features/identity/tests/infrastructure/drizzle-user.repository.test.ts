@@ -25,7 +25,26 @@ import { Email } from "@/features/identity/domain";
 import {
   DrizzleUserRepository,
   UserMapper,
+  isGoogleAuthConfigured,
 } from "@/features/identity/infrastructure";
+
+describe("isGoogleAuthConfigured", () => {
+  it("returns true only when both GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are non-empty", () => {
+    expect(isGoogleAuthConfigured({})).toBe(false);
+    expect(
+      isGoogleAuthConfigured({ GOOGLE_CLIENT_ID: "id-only", GOOGLE_CLIENT_SECRET: "" }),
+    ).toBe(false);
+    expect(
+      isGoogleAuthConfigured({ GOOGLE_CLIENT_ID: "  ", GOOGLE_CLIENT_SECRET: "secret" }),
+    ).toBe(false);
+    expect(
+      isGoogleAuthConfigured({
+        GOOGLE_CLIENT_ID: "client-id",
+        GOOGLE_CLIENT_SECRET: "client-secret",
+      }),
+    ).toBe(true);
+  });
+});
 
 describe("UserMapper", () => {
   it("maps a database user row to a User domain entity", () => {
@@ -39,6 +58,7 @@ describe("UserMapper", () => {
       emailVerified: false,
       image: null,
       currency: "ZAR",
+      financialMonthStartDay: 1,
       createdAt,
       updatedAt,
     });
@@ -47,6 +67,7 @@ describe("UserMapper", () => {
     expect(user.name).toBe("Alex Mercer");
     expect(user.email.value).toBe("alex@example.com");
     expect(user.currency.code).toBe("ZAR");
+    expect(user.financialMonthStartDay).toBe(1);
     expect(user.createdAt.toISOString()).toBe(createdAt.toISOString());
     expect(user.updatedAt.toISOString()).toBe(updatedAt.toISOString());
   });
@@ -234,6 +255,39 @@ describe.skipIf(shouldSkip)(
           .from(transactions)
           .where(eq(transactions.userId, id)),
       ).toHaveLength(0);
+    });
+
+    it("detects credential passwords vs Google OAuth-only accounts and keeps empty-account provisioning idempotent", async () => {
+      const { id } = await insertTestUser();
+
+      await db.insert(accounts).values({
+        id: randomUUID(),
+        userId: id,
+        accountId: `google-sub-${randomUUID()}`,
+        providerId: "google",
+      });
+
+      expect(await repository.hasCredentialPassword(id)).toBe(false);
+
+      await seeder.initializeEmptyAccount(id, 50_000);
+      await seeder.initializeEmptyAccount(id, 0);
+
+      const balances = await db
+        .select()
+        .from(accountBalances)
+        .where(eq(accountBalances.userId, id));
+      expect(balances).toHaveLength(1);
+      expect(balances[0]?.currentCents).toBe(50_000);
+
+      await db.insert(accounts).values({
+        id: randomUUID(),
+        userId: id,
+        accountId: id,
+        providerId: "credential",
+        password: "hashed-password",
+      });
+
+      expect(await repository.hasCredentialPassword(id)).toBe(true);
     });
   },
 );

@@ -92,6 +92,14 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000) in your browser.
 
+### Optional: Enable Google OAuth
+
+To enable **"Continue with Google"** on `/login` and `/signup`:
+
+1. Create an OAuth 2.0 Web Client in Google Cloud Console.
+2. Add `<BETTER_AUTH_URL>/api/auth/callback/google` (e.g. `http://localhost:3000/api/auth/callback/google`) to **Authorized redirect URIs**.
+3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env` and restart the dev server.
+
 ### Available Scripts
 
 | Script | Description |

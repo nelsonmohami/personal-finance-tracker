@@ -7,6 +7,11 @@ import type {
 import type { Transaction } from "../entities/transaction";
 import type { TransactionSort } from "../value-objects/transaction-sort";
 
+export interface TransactionDateRange {
+  readonly start: Date;
+  readonly endExclusive: Date;
+}
+
 export interface TransactionListQuery {
   readonly userId: string;
   readonly search?: string;
@@ -15,6 +20,7 @@ export interface TransactionListQuery {
   readonly page: number;
   readonly pageSize: number;
   readonly currency: Currency;
+  readonly dateRange?: TransactionDateRange;
 }
 
 export interface TransactionPageResult {
@@ -55,6 +61,12 @@ export interface TransactionRepository {
   findByUserIdAndCategories(
     userId: string,
     categories: readonly TransactionCategory[],
+    tx?: TransactionContext,
+  ): Promise<readonly Transaction[]>;
+  findByUserIdAndDateRange(
+    userId: string,
+    start: Date,
+    endExclusive: Date,
     tx?: TransactionContext,
   ): Promise<readonly Transaction[]>;
 }

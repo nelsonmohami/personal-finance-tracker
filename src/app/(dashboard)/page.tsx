@@ -1,11 +1,12 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { MonthSelector } from "@/shared/presentation/components/layout/month-selector";
 import { PageHeader } from "@/shared/presentation/components/layout/page-header";
 import { Skeleton } from "@/shared/presentation/components/ui/skeleton";
 import { getContainer } from "@/infrastructure/container";
 import { BalanceSummaryCards } from "@/features/balance/presentation";
+import { OnboardingGuideDialog } from "@/features/engagement/presentation";
 import { OverviewView } from "@/features/overview/presentation";
-import { AddTransactionButton } from "@/features/transactions/presentation";
 
 export const metadata: Metadata = {
   title: "Overview | Personal Finance Tracker",
@@ -51,41 +52,86 @@ function OverviewSkeleton() {
   );
 }
 
-async function OverviewContent() {
-  const container = getContainer();
-  const session = await container.sessionService.requireSession();
+interface OverviewPageProps {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
 
-  const data = await container.getDashboardOverviewUseCase.execute({
-    userId: session.userId,
-    currencyCode: session.currency,
-  });
+function pickFirst(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+async function OverviewContent({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const container = getContainer();
+  const [session, resolvedSearchParams] = await Promise.all([
+    container.sessionService.requireSession(),
+    searchParams,
+  ]);
+
+  const [data, engagement] = await Promise.all([
+    container.getDashboardOverviewUseCase.execute({
+      userId: session.userId,
+      currencyCode: session.currency,
+      month: pickFirst(resolvedSearchParams.month),
+      financialMonthStartDay: session.financialMonthStartDay,
+    }),
+    container.getEngagementSummaryUseCase.execute({
+      userId: session.userId,
+      currencyCode: session.currency,
+      financialMonthStartDay: session.financialMonthStartDay,
+    }),
+  ]);
 
   return (
     <>
       <PageHeader
         title="Overview"
-        action={<AddTransactionButton currencySymbol={data.currencySymbol} />}
+        action={
+          <div data-tour="month-selector" className="w-full sm:w-auto">
+            <MonthSelector
+              activeMonthKey={data.monthNavigation.activeMonthKey}
+              activeMonthLabel={data.monthNavigation.activeMonthLabel}
+              previousMonthKey={data.monthNavigation.previousMonthKey}
+              nextMonthKey={data.monthNavigation.nextMonthKey}
+              currentMonthKey={data.monthNavigation.currentMonthKey}
+              isCurrentMonth={data.monthNavigation.isCurrentMonth}
+            />
+          </div>
+        }
+      />
+      <OnboardingGuideDialog
+        initialStatus={engagement.preferences.onboardingStatus}
       />
       <div className="flex flex-col gap-space-400">
-        <BalanceSummaryCards
-          formattedCurrent={data.balance.formattedCurrent}
-          formattedIncome={data.balance.formattedIncome}
-          formattedExpenses={data.balance.formattedExpenses}
-          currentCents={data.balance.currentCents}
-          incomeCents={data.balance.incomeCents}
-          expensesCents={data.balance.expensesCents}
-          currencySymbol={data.currencySymbol}
-        />
+        <div data-tour="balance">
+          <BalanceSummaryCards
+            formattedCurrent={data.balance.formattedCurrent}
+            formattedIncome={data.balance.formattedIncome}
+            formattedExpenses={data.balance.formattedExpenses}
+            currentCents={data.balance.currentCents}
+            incomeCents={data.balance.incomeCents}
+            expensesCents={data.balance.expensesCents}
+            currencySymbol={data.currencySymbol}
+            periodLabel={
+              data.monthNavigation.isCurrentMonth
+                ? undefined
+                : data.monthNavigation.activeMonthLabel
+            }
+          />
+        </div>
         <OverviewView data={data} />
       </div>
     </>
   );
 }
 
-export default function OverviewPage() {
+export default function OverviewPage({ searchParams }: OverviewPageProps) {
   return (
     <Suspense fallback={<OverviewSkeleton />}>
-      <OverviewContent />
+      <OverviewContent searchParams={searchParams} />
     </Suspense>
   );
 }

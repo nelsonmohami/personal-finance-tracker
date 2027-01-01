@@ -7,6 +7,7 @@ import {
 } from "@/shared/domain";
 import type { Clock, UnitOfWork } from "@/shared/application/ports";
 import type { AccountBalanceRepository } from "@/features/balance/domain";
+import type { PotRepository } from "@/features/pots/domain";
 import {
   computeStatementFingerprint,
   normalizeDescriptionForFingerprint,
@@ -26,6 +27,7 @@ export class ImportTransactionsUseCase {
     private readonly accountBalanceRepository: AccountBalanceRepository,
     private readonly unitOfWork: UnitOfWork,
     private readonly clock: Clock,
+    private readonly potRepository?: PotRepository,
   ) {}
 
   async execute(
@@ -63,7 +65,11 @@ export class ImportTransactionsUseCase {
 
     const now = this.clock.now();
     const occurrenceCounts = new Map<string, number>();
-    const candidates: Transaction[] = [];
+    const candidates: Array<{
+      readonly transaction: Transaction;
+      readonly dateYmd: string;
+      readonly potId: string | null;
+    }> = [];
 
     for (let index = 0; index < input.rows.length; index += 1) {
       const row = input.rows[index]!;
@@ -81,6 +87,13 @@ export class ImportTransactionsUseCase {
       const dateYmd = date.toISOString().slice(0, 10);
       const category = TransactionCategory.create(row.category);
 
+      if (category.value === "Pots" && row.potSyncConfirmed !== true) {
+        throw new ValidationError(
+          `Row ${index + 1} ("${trimmedName}") is categorized as Pots and must be explicitly confirmed before importing.`,
+          { rows: "Confirm or decline all Pots transactions before importing." },
+        );
+      }
+
       const baseKey = `${dateYmd}|${normalizeDescriptionForFingerprint(trimmedName)}|${row.amountCents}`;
       const occurrenceIndex = occurrenceCounts.get(baseKey) ?? 0;
       occurrenceCounts.set(baseKey, occurrenceIndex + 1);
@@ -92,8 +105,11 @@ export class ImportTransactionsUseCase {
         occurrenceIndex,
       });
 
-      candidates.push(
-        Transaction.create({
+      candidates.push({
+        dateYmd,
+        potId:
+          category.value === "Pots" && row.potId ? row.potId.trim() : null,
+        transaction: Transaction.create({
           id: randomUUID(),
           userId: input.userId,
           avatar: "",
@@ -106,12 +122,12 @@ export class ImportTransactionsUseCase {
           externalId,
           createdAt: now,
         }),
-      );
+      });
     }
 
     return this.unitOfWork.execute(async (tx) => {
       const candidateExternalIds = candidates
-        .map((item) => item.externalId)
+        .map((item) => item.transaction.externalId)
         .filter((id): id is string => id !== null);
 
       const existingExternalIds =
@@ -121,10 +137,50 @@ export class ImportTransactionsUseCase {
           tx,
         );
 
-      const toInsert = candidates.filter(
-        (item) =>
-          item.externalId === null || !existingExternalIds.has(item.externalId),
+      const hasPotCandidates = candidates.some(
+        (item) => item.transaction.category.value === "Pots",
       );
+      const existingPotDayAmountCounts = new Map<string, number>();
+
+      if (hasPotCandidates) {
+        const existingPotTxs =
+          await this.transactionRepository.findByUserIdAndCategories(
+            input.userId,
+            [TransactionCategory.create("Pots")],
+            tx,
+          );
+        for (const existing of existingPotTxs) {
+          const key = `${existing.date.toISOString().slice(0, 10)}|${existing.amount.cents}`;
+          existingPotDayAmountCounts.set(
+            key,
+            (existingPotDayAmountCounts.get(key) ?? 0) + 1,
+          );
+        }
+      }
+
+      const seenCandidatePotKeys = new Map<string, number>();
+      const acceptedCandidates: typeof candidates = [];
+
+      for (const candidate of candidates) {
+        const extId = candidate.transaction.externalId;
+        if (extId !== null && existingExternalIds.has(extId)) {
+          continue;
+        }
+
+        if (candidate.transaction.category.value === "Pots") {
+          const key = `${candidate.dateYmd}|${candidate.transaction.amount.cents}`;
+          const existingCount = existingPotDayAmountCounts.get(key) ?? 0;
+          const seenCount = seenCandidatePotKeys.get(key) ?? 0;
+          seenCandidatePotKeys.set(key, seenCount + 1);
+          if (seenCount < existingCount) {
+            continue;
+          }
+        }
+
+        acceptedCandidates.push(candidate);
+      }
+
+      const toInsert = acceptedCandidates.map((item) => item.transaction);
       const skippedCount = candidates.length - toInsert.length;
 
       if (toInsert.length === 0) {
@@ -135,6 +191,42 @@ export class ImportTransactionsUseCase {
       }
 
       await this.transactionRepository.saveMany(toInsert, tx);
+
+      // Sync confirmed Pots transactions to their target pots atomically
+      if (this.potRepository) {
+        for (const accepted of acceptedCandidates) {
+          if (
+            accepted.transaction.category.value !== "Pots" ||
+            !accepted.potId
+          ) {
+            continue;
+          }
+          const pot = await this.potRepository.findById(
+            accepted.potId,
+            input.userId,
+            tx,
+          );
+          if (!pot) {
+            continue;
+          }
+          if (accepted.transaction.amount.isNegative()) {
+            pot.deposit(accepted.transaction.amount.abs(), now);
+            await this.potRepository.save(pot, tx);
+          } else if (
+            accepted.transaction.amount.isPositive() &&
+            pot.total.cents > 0
+          ) {
+            const withdrawCents = Math.min(
+              accepted.transaction.amount.cents,
+              pot.total.cents,
+            );
+            if (withdrawCents > 0) {
+              pot.withdraw(Money.fromCents(withdrawCents), now);
+              await this.potRepository.save(pot, tx);
+            }
+          }
+        }
+      }
 
       if (input.balanceMode !== "none") {
         const balance = await this.accountBalanceRepository.findByUserId(

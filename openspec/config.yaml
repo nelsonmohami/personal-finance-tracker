@@ -11,7 +11,7 @@ context: |
   - Derive monthly budget spending and recurring bill due-status timelines from ReferenceDatePolicy (latest transaction date, falling back to Clock.now()), never raw new Date().
   - Execute multi-aggregate mutations (transaction CRUD, batch statement imports, pot deposits/withdrawals, pot delete refunds, user registration + onboarding/seeding, financial data reset) atomically through UnitOfWork, and scope all user data strictly by authenticated userId.
   - Respect Clean Architecture & DDD boundaries enforced by eslint-plugin-boundaries: domain layers must remain pure TypeScript with zero Next.js, React, Zod, or ORM imports.
-  - Designs and tasks must cover desktop, tablet, and mobile viewports using the Figma tokens in src/app/globals.css, inline form validation, and full keyboard accessibility.
+  - Designs and tasks must cover desktop, tablet, and mobile viewports using the Figma tokens in src/app/globals.css, inline form validation, and full keyboard accessibility. Standard dialogs must use `className="rounded-xl bg-white p-space-300 sm:max-w-[560px] md:p-space-400"` (using `sm:max-w-[560px]` so shadcn's default `sm:max-w-sm` is overridden).
   - Colocate Vitest tests under each feature's tests/ folder (and src/shared/tests/), using deterministic in-memory fakes for application use-case tests.
 
 # Per-artifact rules (optional)
