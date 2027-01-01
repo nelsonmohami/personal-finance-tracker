@@ -56,4 +56,39 @@ describe("ListTransactionsUseCase financial month scoping", () => {
     expect(all.items).toHaveLength(2);
     expect(all.monthNavigation?.isAllTime).toBe(true);
   });
+
+  it("orders same-day transactions by timestamp and createdAt descending for latest and ascending for oldest", async () => {
+    const repo = new InMemoryTransactionRepository();
+    const useCase = new ListTransactionsUseCase(repo);
+
+    repo.seed(
+      buildTransaction({
+        id: "tx-a",
+        userId: "user-1",
+        name: "First Today",
+        date: new Date("2027-01-01T12:00:00.000Z"),
+        createdAt: new Date("2027-01-01T08:00:00.000Z"),
+      }),
+      buildTransaction({
+        id: "tx-b",
+        userId: "user-1",
+        name: "Second Today",
+        date: new Date("2027-01-01T12:00:00.000Z"),
+        createdAt: new Date("2027-01-01T09:30:00.000Z"),
+      }),
+      buildTransaction({
+        id: "tx-c",
+        userId: "user-1",
+        name: "Third Today (Later Time)",
+        date: new Date("2027-01-01T14:15:00.000Z"),
+        createdAt: new Date("2027-01-01T14:15:00.000Z"),
+      }),
+    );
+
+    const latest = await useCase.execute({ userId: "user-1", sort: "latest" });
+    expect(latest.items.map((t) => t.id)).toEqual(["tx-c", "tx-b", "tx-a"]);
+
+    const oldest = await useCase.execute({ userId: "user-1", sort: "oldest" });
+    expect(oldest.items.map((t) => t.id)).toEqual(["tx-a", "tx-b", "tx-c"]);
+  });
 });

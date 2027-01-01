@@ -12,7 +12,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { users } from "./auth";
 
-const CANONICAL_CATEGORIES_SQL = sql`'Entertainment', 'Bills', 'Groceries', 'Dining Out', 'Transportation', 'Personal Care', 'Education', 'Lifestyle', 'Shopping', 'General'`;
+const CANONICAL_CATEGORIES_SQL = sql`'Entertainment', 'Bills', 'Groceries', 'Dining Out', 'Transportation', 'Personal Care', 'Education', 'Lifestyle', 'Shopping', 'General', 'Pots'`;
 const TRANSACTION_SOURCES_SQL = sql`'manual', 'csv_import', 'pdf_import', 'bank_sync'`;
 
 export const accountBalances = pgTable(

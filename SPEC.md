@@ -519,7 +519,7 @@ All monetary columns store **integer cents**. Every user-owned table scopes reco
 | Bank Statement Import (PDF & CSV) | **Implemented** | Multi-step `.pdf` (including password-protected SA/international bank PDFs via `unpdf`) and `.csv` upload, column mapping, keyword auto-categorization, duplicate-safe fingerprinting (`external_id`), and balance reconciliation modes (`csv-statement-import`) |
 | Dynamic 3-Month Seeding & Financial Month Visibility | **Implemented** | Relative 3-month starter seeding, configurable financial month start day (`1..28`) in `/profile`, current month display & previous month browsing across `/`, `/transactions`, `/budgets`, and `/recurring-bills` (`dynamic-seeding-and-financial-months`) |
 | User Engagement, Onboarding Guide, Reminders & Notifications | **Proposed (v1 Touchup)** | Skippable onboarding guide, configurable reminders (bills due soon, add to pot, uncategorized transactions), and notifications (budget overspending, uncategorized transactions, weekly spending report) |
-| Pot Transactions & Statement Pot Sync | **Proposed (v1 Touchup)** | Auto-record transactions on pot transfers, `Pots` category for linked bank/statement sync with quick Yes/No confirmation and duplicate prevention |
+| Pot Transactions & Statement Pot Sync | **Implemented** | Auto-record `"Pots"` transactions on pot deposit/withdrawal and pot-to-pot transfers, plus bank/statement-only `"Pots"` sync with quick Yes/No legitimacy confirmation and duplicate prevention (`pot-transactions-and-sync`) |
 | Google OAuth Authentication | **Proposed (v1 Touchup)** | Sign in / sign up with Google via Better Auth |
 
 ---

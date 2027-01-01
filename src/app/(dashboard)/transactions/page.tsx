@@ -65,18 +65,28 @@ async function TransactionsContent({
 
   const query = parseTransactionSearchParams(resolvedSearchParams);
 
-  const data = await container.listTransactionsUseCase.execute({
-    userId: session.userId,
-    search: query.search,
-    category: query.category,
-    sort: query.sort,
-    page: query.page,
-    month: query.month,
-    financialMonthStartDay: session.financialMonthStartDay,
-    currencyCode: session.currency,
-  });
+  const [data, potsList] = await Promise.all([
+    container.listTransactionsUseCase.execute({
+      userId: session.userId,
+      search: query.search,
+      category: query.category,
+      sort: query.sort,
+      page: query.page,
+      month: query.month,
+      financialMonthStartDay: session.financialMonthStartDay,
+      currencyCode: session.currency,
+    }),
+    container.listPotsUseCase.execute({
+      userId: session.userId,
+      currencyCode: session.currency,
+    }),
+  ]);
 
   const currencySymbol = Currency.fromCode(data.currencyCode).symbol;
+  const potOptions = potsList.pots.map((pot) => ({
+    id: pot.id,
+    name: pot.name,
+  }));
 
   return (
     <>
@@ -84,7 +94,10 @@ async function TransactionsContent({
         title="Transactions"
         action={
           <div className="flex flex-wrap items-center gap-space-150">
-            <ImportStatementButton currencyCode={data.currencyCode} />
+            <ImportStatementButton
+              currencyCode={data.currencyCode}
+              pots={potOptions}
+            />
             <AddTransactionButton currencySymbol={currencySymbol} />
           </div>
         }

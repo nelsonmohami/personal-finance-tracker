@@ -30,6 +30,7 @@ import {
   DeletePotUseCase,
   DepositToPotUseCase,
   ListPotsUseCase,
+  TransferBetweenPotsUseCase,
   UpdatePotUseCase,
   WithdrawFromPotUseCase,
 } from "@/features/pots/application";
@@ -96,6 +97,7 @@ export interface AppContainer {
   readonly deletePotUseCase: DeletePotUseCase;
   readonly depositToPotUseCase: DepositToPotUseCase;
   readonly withdrawFromPotUseCase: WithdrawFromPotUseCase;
+  readonly transferBetweenPotsUseCase: TransferBetweenPotsUseCase;
   readonly budgetRepository: BudgetRepository;
   readonly createBudgetUseCase: CreateBudgetUseCase;
   readonly updateBudgetUseCase: UpdateBudgetUseCase;
@@ -192,18 +194,19 @@ export function createContainer(
     pdfTextExtractor,
     clock,
   );
+  const potRepository =
+    overrides.potRepository ?? new DrizzlePotRepository(db);
   const importTransactionsUseCase = new ImportTransactionsUseCase(
     transactionRepository,
     accountBalanceRepository,
     unitOfWork,
     clock,
+    potRepository,
   );
   const listRecurringBillsUseCase =
     overrides.listRecurringBillsUseCase ??
     new ListRecurringBillsUseCase(transactionRepository, clock);
 
-  const potRepository =
-    overrides.potRepository ?? new DrizzlePotRepository(db);
   const listPotsUseCase = new ListPotsUseCase(potRepository);
   const createPotUseCase = new CreatePotUseCase(potRepository, clock);
   const updatePotUseCase = new UpdatePotUseCase(potRepository, clock);
@@ -218,10 +221,18 @@ export function createContainer(
     accountBalanceRepository,
     unitOfWork,
     clock,
+    transactionRepository,
   );
   const withdrawFromPotUseCase = new WithdrawFromPotUseCase(
     potRepository,
     accountBalanceRepository,
+    unitOfWork,
+    clock,
+    transactionRepository,
+  );
+  const transferBetweenPotsUseCase = new TransferBetweenPotsUseCase(
+    potRepository,
+    transactionRepository,
     unitOfWork,
     clock,
   );
@@ -329,6 +340,7 @@ export function createContainer(
     deletePotUseCase,
     depositToPotUseCase,
     withdrawFromPotUseCase,
+    transferBetweenPotsUseCase,
     budgetRepository,
     createBudgetUseCase,
     updateBudgetUseCase,

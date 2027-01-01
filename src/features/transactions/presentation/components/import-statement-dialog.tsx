@@ -10,6 +10,7 @@ import {
   type TransactionCategoryValue,
 } from "@/shared/domain";
 import { useNavigationProgress } from "@/shared/presentation/components/layout/navigation-progress-bar";
+import { Button } from "@/shared/presentation/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -23,11 +24,13 @@ import { cn } from "@/shared/presentation/lib/utils";
 import {
   categorizeTransactionDescription,
   detectCsvHeaderAndColumns,
+  matchStatementRowToPot,
   parseCsv,
   parseStatementAmountCents,
   parseStatementDate,
   sanitizeStatementDescription,
   type CsvAmountMode,
+  type PotMatchCandidate,
 } from "@/features/transactions/domain";
 import {
   MAX_STATEMENT_IMPORT_ROWS,
@@ -44,6 +47,8 @@ const MAX_PDF_BYTES = 10 * 1024 * 1024;
 
 type WizardStep = "upload" | "map_csv" | "review";
 
+type PotSyncStatus = "none" | "pending" | "confirmed" | "declined";
+
 interface EditableReviewRow {
   readonly key: string;
   readonly included: boolean;
@@ -52,12 +57,15 @@ interface EditableReviewRow {
   readonly amountCents: number;
   readonly category: TransactionCategoryValue;
   readonly recurring: boolean;
+  readonly potId: string | null;
+  readonly potSyncStatus: PotSyncStatus;
 }
 
 export interface ImportStatementDialogProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly currencyCode: CurrencyCode;
+  readonly pots?: readonly PotMatchCandidate[];
 }
 
 function buildCsvReviewRows(params: {
@@ -70,6 +78,7 @@ function buildCsvReviewRows(params: {
   debitColumn: number | null;
   creditColumn: number | null;
   balanceColumn: number | null;
+  pots: readonly PotMatchCandidate[];
 }): {
   rows: EditableReviewRow[];
   latestBalanceCents: number | null;
@@ -124,14 +133,21 @@ function buildCsvReviewRows(params: {
       }
     }
 
+    const potMatch = matchStatementRowToPot(cleanName, params.pots);
+    const category: TransactionCategoryValue = potMatch.isPotCandidate
+      ? "Pots"
+      : categorizeTransactionDescription(cleanName);
+
     rows.push({
       key: `csv-${i}`,
       included: true,
       dateYmd,
       description: cleanName,
       amountCents,
-      category: categorizeTransactionDescription(cleanName),
+      category,
       recurring: false,
+      potId: potMatch.matchedPotId,
+      potSyncStatus: category === "Pots" ? "pending" : "none",
     });
   }
 
@@ -140,9 +156,11 @@ function buildCsvReviewRows(params: {
 
 function ImportStatementWizard({
   currencyCode,
+  pots,
   onClose,
 }: {
   readonly currencyCode: CurrencyCode;
+  readonly pots: readonly PotMatchCandidate[];
   readonly onClose: () => void;
 }) {
   const currency = Currency.fromCode(currencyCode);
@@ -214,15 +232,23 @@ function ImportStatementWizard({
         setPdfPassword("");
         setSource("pdf_import");
         setReviewRows(
-          result.data.rows.map((row, idx) => ({
-            key: `pdf-${idx}`,
-            included: true,
-            dateYmd: row.dateYmd,
-            description: row.description,
-            amountCents: row.amountCents,
-            category: row.category,
-            recurring: row.recurring,
-          })),
+          result.data.rows.map((row, idx) => {
+            const potMatch = matchStatementRowToPot(row.description, pots);
+            const category: TransactionCategoryValue = potMatch.isPotCandidate
+              ? "Pots"
+              : row.category;
+            return {
+              key: `pdf-${idx}`,
+              included: true,
+              dateYmd: row.dateYmd,
+              description: row.description,
+              amountCents: row.amountCents,
+              category,
+              recurring: row.recurring,
+              potId: potMatch.matchedPotId,
+              potSyncStatus: category === "Pots" ? "pending" : "none",
+            };
+          }),
         );
         setLatestBalanceCents(result.data.latestBalanceCents);
         setUnparseableCount(0);
@@ -324,6 +350,7 @@ function ImportStatementWizard({
       debitColumn: amountMode === "debit_credit" ? debitCol : null,
       creditColumn: amountMode === "debit_credit" ? creditCol : null,
       balanceColumn: balanceCol,
+      pots,
     });
 
     if (result.rows.length === 0) {
@@ -347,6 +374,16 @@ function ImportStatementWizard({
       return;
     }
 
+    const unconfirmedPots = selected.filter(
+      (row) => row.category === "Pots" && row.potSyncStatus !== "confirmed",
+    );
+    if (unconfirmedPots.length > 0) {
+      setError(
+        `Please confirm (Yes) or decline (No) ${unconfirmedPots.length} Pots transaction${unconfirmedPots.length === 1 ? "" : "s"} before importing.`,
+      );
+      return;
+    }
+
     setError(null);
     start();
     startTransition(async () => {
@@ -362,6 +399,11 @@ function ImportStatementWizard({
             category: row.category,
             amountCents: row.amountCents,
             recurring: row.recurring,
+            potId: row.category === "Pots" ? row.potId : null,
+            potSyncConfirmed:
+              row.category === "Pots"
+                ? row.potSyncStatus === "confirmed"
+                : undefined,
           })),
         });
 
@@ -400,6 +442,12 @@ function ImportStatementWizard({
 
   const headers = rawCsvRows[headerRowIndex] ?? [];
   const selectedCount = reviewRows.filter((row) => row.included).length;
+  const pendingPotConfirmations = reviewRows.filter(
+    (row) =>
+      row.included &&
+      row.category === "Pots" &&
+      row.potSyncStatus !== "confirmed",
+  ).length;
 
   return (
     <div className="flex flex-col gap-space-250">
@@ -465,7 +513,7 @@ function ImportStatementWizard({
                 Enter your statement password (often your ID or account number).
                 It is used only in memory to read the PDF and is never saved.
               </p>
-              <div className="flex gap-space-150">
+              <div className="flex flex-col gap-space-150 sm:flex-row">
                 <Input
                   type="password"
                   value={pdfPassword}
@@ -474,13 +522,13 @@ function ImportStatementWizard({
                   disabled={isPending}
                   aria-label="PDF statement password"
                 />
-                <button
+                <Button
                   type="submit"
                   disabled={isPending || pdfPassword.trim().length === 0}
-                  className="h-[45px] shrink-0 rounded-lg bg-grey-900 px-space-250 text-preset-4-bold text-white transition-colors hover:bg-grey-500 disabled:opacity-50"
+                  className="h-[45px] w-full shrink-0 rounded-lg bg-grey-900 px-space-250 text-preset-4-bold text-white hover:bg-grey-500 sm:w-auto"
                 >
                   {isPending ? "Unlocking..." : "Unlock"}
-                </button>
+                </Button>
               </div>
             </form>
           ) : null}
@@ -657,24 +705,25 @@ function ImportStatementWizard({
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-space-150 pt-space-100">
-            <button
+          <div className="flex flex-col-reverse gap-space-150 pt-space-100 sm:flex-row sm:items-center sm:justify-between">
+            <Button
               type="button"
+              variant="outline"
               onClick={() => {
                 setError(null);
                 setStep("upload");
               }}
-              className="h-[48px] rounded-lg border border-beige-500 bg-white px-space-250 text-preset-4-bold text-grey-900 hover:bg-beige-100"
+              className="h-[48px] w-full rounded-lg border-beige-500 bg-white px-space-250 text-preset-4-bold text-grey-900 hover:bg-beige-100 sm:w-auto"
             >
               Back
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               onClick={handleProceedFromCsvMap}
-              className="h-[48px] rounded-lg bg-grey-900 px-space-300 text-preset-4-bold text-white hover:bg-grey-500"
+              className="h-[48px] w-full rounded-lg bg-grey-900 px-space-300 text-preset-4-bold text-white hover:bg-grey-500 sm:w-auto"
             >
               Preview Transactions
-            </button>
+            </Button>
           </div>
         </div>
       ) : null}
@@ -696,7 +745,221 @@ function ImportStatementWizard({
             ) : null}
           </div>
 
-          <div className="max-h-[280px] overflow-auto rounded-lg border border-grey-100">
+          {/* Mobile Card List (no horizontal scrolling) */}
+          <div className="flex max-h-[320px] flex-col gap-space-150 overflow-y-auto md:hidden">
+            <div className="flex items-center justify-between rounded-lg bg-beige-100 px-space-150 py-space-100 text-preset-5-bold text-grey-500">
+              <label className="inline-flex cursor-pointer items-center gap-space-100">
+                <input
+                  type="checkbox"
+                  aria-label="Select all transactions"
+                  checked={
+                    reviewRows.length > 0 &&
+                    selectedCount === reviewRows.length
+                  }
+                  onChange={(event) => {
+                    const checked = event.target.checked;
+                    setReviewRows((prev) =>
+                      prev.map((row) => ({ ...row, included: checked })),
+                    );
+                  }}
+                  className="size-4 accent-grey-900"
+                />
+                <span>Select all</span>
+              </label>
+              <span>{selectedCount} selected</span>
+            </div>
+
+            {reviewRows.map((row) => (
+              <div
+                key={row.key}
+                className={cn(
+                  "flex flex-col gap-space-150 rounded-lg border border-grey-100 p-space-150 transition-colors",
+                  row.included ? "bg-white" : "bg-beige-100/40 opacity-60",
+                )}
+              >
+                <div className="flex items-center justify-between gap-space-100">
+                  <label className="inline-flex items-center gap-space-100 text-preset-5 text-grey-500 tabular-nums">
+                    <input
+                      type="checkbox"
+                      aria-label={`Include ${row.description}`}
+                      checked={row.included}
+                      onChange={(event) => {
+                        const checked = event.target.checked;
+                        setReviewRows((prev) =>
+                          prev.map((item) =>
+                            item.key === row.key
+                              ? { ...item, included: checked }
+                              : item,
+                          ),
+                        );
+                      }}
+                      className="size-4 accent-grey-900"
+                    />
+                    <span>{row.dateYmd}</span>
+                  </label>
+                  <span
+                    className={cn(
+                      "text-preset-4-bold tabular-nums",
+                      row.amountCents > 0 ? "text-green" : "text-grey-900",
+                    )}
+                  >
+                    {Money.fromCents(row.amountCents).format(currency, {
+                      showSign: true,
+                    })}
+                  </span>
+                </div>
+
+                <Input
+                  type="text"
+                  value={row.description}
+                  maxLength={80}
+                  aria-label={`Description for ${row.dateYmd}`}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setReviewRows((prev) =>
+                      prev.map((item) =>
+                        item.key === row.key
+                          ? { ...item, description: value }
+                          : item,
+                      ),
+                    );
+                  }}
+                  className="h-9 text-preset-5-bold"
+                />
+
+                <select
+                  value={row.category}
+                  aria-label={`Category for ${row.description}`}
+                  onChange={(event) => {
+                    const value = event.target
+                      .value as TransactionCategoryValue;
+                    setReviewRows((prev) =>
+                      prev.map((item) =>
+                        item.key === row.key
+                          ? {
+                              ...item,
+                              category: value,
+                              potSyncStatus:
+                                value === "Pots" ? "pending" : "none",
+                              potId:
+                                value === "Pots"
+                                  ? (item.potId ?? pots[0]?.id ?? null)
+                                  : null,
+                            }
+                          : item,
+                      ),
+                    );
+                  }}
+                  className="h-9 w-full rounded-lg border border-beige-500 bg-white px-space-150 text-preset-5 text-grey-900"
+                >
+                  {TRANSACTION_CATEGORIES.map((category) => (
+                    <option key={category} value={category}>
+                      {category}
+                    </option>
+                  ))}
+                </select>
+
+                {row.category === "Pots" ? (
+                  <div className="flex flex-col gap-space-100 rounded-lg bg-beige-100 p-space-150 text-preset-5">
+                    {pots.length > 0 ? (
+                      <select
+                        value={row.potId ?? ""}
+                        aria-label={`Target pot for ${row.description}`}
+                        onChange={(event) => {
+                          const nextPotId = event.target.value || null;
+                          setReviewRows((prev) =>
+                            prev.map((item) =>
+                              item.key === row.key
+                                ? { ...item, potId: nextPotId }
+                                : item,
+                            ),
+                          );
+                        }}
+                        className="h-9 w-full rounded-lg border border-beige-500 bg-white px-space-150 text-preset-5 text-grey-900"
+                      >
+                        <option value="">No pot link</option>
+                        {pots.map((pot) => (
+                          <option key={pot.id} value={pot.id}>
+                            {pot.name}
+                          </option>
+                        ))}
+                      </select>
+                    ) : null}
+                    <div className="flex items-center justify-between gap-space-100">
+                      <span className="text-preset-5-bold text-grey-900">
+                        Legitimate pot transfer?
+                      </span>
+                      <div className="flex items-center gap-space-100">
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant={
+                            row.potSyncStatus === "confirmed"
+                              ? "default"
+                              : "outline"
+                          }
+                          onClick={() =>
+                            setReviewRows((prev) =>
+                              prev.map((item) =>
+                                item.key === row.key
+                                  ? {
+                                      ...item,
+                                      included: true,
+                                      potSyncStatus: "confirmed",
+                                    }
+                                  : item,
+                              ),
+                            )
+                          }
+                          aria-pressed={row.potSyncStatus === "confirmed"}
+                          className={cn(
+                            row.potSyncStatus === "confirmed"
+                              ? "bg-green text-white hover:bg-green/90"
+                              : "border-green/50 bg-white text-green hover:bg-green/10",
+                          )}
+                        >
+                          Yes
+                        </Button>
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant={
+                            row.potSyncStatus === "declined"
+                              ? "destructive"
+                              : "outline"
+                          }
+                          onClick={() =>
+                            setReviewRows((prev) =>
+                              prev.map((item) =>
+                                item.key === row.key
+                                  ? {
+                                      ...item,
+                                      included: false,
+                                      potSyncStatus: "declined",
+                                    }
+                                  : item,
+                              ),
+                            )
+                          }
+                          aria-pressed={row.potSyncStatus === "declined"}
+                          className={cn(
+                            row.potSyncStatus === "declined"
+                              ? "bg-red text-white hover:bg-red/90"
+                              : "border-red/40 bg-white text-red hover:bg-red/10",
+                          )}
+                        >
+                          No
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop/Tablet Table */}
+          <div className="hidden max-h-[280px] overflow-auto rounded-lg border border-grey-100 md:block">
             <table className="w-full border-collapse text-left">
               <thead className="sticky top-0 z-10 bg-beige-100 text-preset-5-bold text-grey-500">
                 <tr>
@@ -773,28 +1036,121 @@ function ImportStatementWizard({
                       />
                     </td>
                     <td className="px-space-100 py-space-100">
-                      <select
-                        value={row.category}
-                        aria-label={`Category for ${row.description}`}
-                        onChange={(event) => {
-                          const value = event.target
-                            .value as TransactionCategoryValue;
-                          setReviewRows((prev) =>
-                            prev.map((item) =>
-                              item.key === row.key
-                                ? { ...item, category: value }
-                                : item,
-                            ),
-                          );
-                        }}
-                        className="rounded border border-beige-500 bg-white px-1.5 py-1 text-preset-5 text-grey-900"
-                      >
-                        {TRANSACTION_CATEGORIES.map((category) => (
-                          <option key={category} value={category}>
-                            {category}
-                          </option>
-                        ))}
-                      </select>
+                      <div className="flex flex-col gap-1">
+                        <select
+                          value={row.category}
+                          aria-label={`Category for ${row.description}`}
+                          onChange={(event) => {
+                            const value = event.target
+                              .value as TransactionCategoryValue;
+                            setReviewRows((prev) =>
+                              prev.map((item) =>
+                                item.key === row.key
+                                  ? {
+                                      ...item,
+                                      category: value,
+                                      potSyncStatus:
+                                        value === "Pots" ? "pending" : "none",
+                                      potId:
+                                        value === "Pots"
+                                          ? (item.potId ?? pots[0]?.id ?? null)
+                                          : null,
+                                    }
+                                  : item,
+                              ),
+                            );
+                          }}
+                          className="rounded border border-beige-500 bg-white px-1.5 py-1 text-preset-5 text-grey-900"
+                        >
+                          {TRANSACTION_CATEGORIES.map((category) => (
+                            <option key={category} value={category}>
+                              {category}
+                            </option>
+                          ))}
+                        </select>
+
+                        {row.category === "Pots" ? (
+                          <div className="flex flex-wrap items-center gap-1 rounded bg-beige-100 px-1.5 py-1 text-[11px]">
+                            {pots.length > 0 ? (
+                              <select
+                                value={row.potId ?? ""}
+                                aria-label={`Target pot for ${row.description}`}
+                                onChange={(event) => {
+                                  const nextPotId = event.target.value || null;
+                                  setReviewRows((prev) =>
+                                    prev.map((item) =>
+                                      item.key === row.key
+                                        ? { ...item, potId: nextPotId }
+                                        : item,
+                                    ),
+                                  );
+                                }}
+                                className="rounded border border-beige-500 bg-white px-1 py-0.5 text-[11px] text-grey-900"
+                              >
+                                <option value="">No pot link</option>
+                                {pots.map((pot) => (
+                                  <option key={pot.id} value={pot.id}>
+                                    {pot.name}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : null}
+                            <span className="font-semibold text-grey-900">
+                              Legitimate?
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setReviewRows((prev) =>
+                                  prev.map((item) =>
+                                    item.key === row.key
+                                      ? {
+                                          ...item,
+                                          included: true,
+                                          potSyncStatus: "confirmed",
+                                        }
+                                      : item,
+                                  ),
+                                )
+                              }
+                              aria-pressed={row.potSyncStatus === "confirmed"}
+                              className={cn(
+                                "rounded px-1.5 py-0.5 font-bold transition-colors",
+                                row.potSyncStatus === "confirmed"
+                                  ? "bg-green text-white"
+                                  : "border border-green/50 bg-white text-green hover:bg-green/10",
+                              )}
+                            >
+                              Yes
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setReviewRows((prev) =>
+                                  prev.map((item) =>
+                                    item.key === row.key
+                                      ? {
+                                          ...item,
+                                          included: false,
+                                          potSyncStatus: "declined",
+                                        }
+                                      : item,
+                                  ),
+                                )
+                              }
+                              aria-pressed={row.potSyncStatus === "declined"}
+                              className={cn(
+                                "rounded px-1.5 py-0.5 font-bold transition-colors",
+                                row.potSyncStatus === "declined"
+                                  ? "bg-red text-white"
+                                  : "border border-red/40 bg-white text-red hover:bg-red/10",
+                              )}
+                            >
+                              No
+                            </button>
+                          </div>
+                        ) : null}
+                      </div>
                     </td>
                     <td
                       className={cn(
@@ -857,28 +1213,33 @@ function ImportStatementWizard({
             ) : null}
           </fieldset>
 
-          <div className="flex items-center justify-between gap-space-150 pt-space-50">
-            <button
+          <div className="flex flex-col-reverse gap-space-150 pt-space-50 sm:flex-row sm:items-center sm:justify-between">
+            <Button
               type="button"
+              variant="outline"
               disabled={isPending}
               onClick={() => {
                 setError(null);
                 setStep(source === "csv_import" ? "map_csv" : "upload");
               }}
-              className="h-[48px] rounded-lg border border-beige-500 bg-white px-space-250 text-preset-4-bold text-grey-900 hover:bg-beige-100 disabled:opacity-50"
+              className="h-[48px] w-full rounded-lg border-beige-500 bg-white px-space-250 text-preset-4-bold text-grey-900 hover:bg-beige-100 sm:w-auto"
             >
               Back
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              disabled={isPending || selectedCount === 0}
+              disabled={
+                isPending || selectedCount === 0 || pendingPotConfirmations > 0
+              }
               onClick={handleConfirmImport}
-              className="h-[48px] rounded-lg bg-grey-900 px-space-300 text-preset-4-bold text-white hover:bg-grey-500 disabled:opacity-50"
+              className="h-[48px] w-full rounded-lg bg-grey-900 px-space-300 text-preset-4-bold text-white hover:bg-grey-500 sm:w-auto"
             >
               {isPending
                 ? "Importing..."
-                : `Import ${selectedCount} Transaction${selectedCount === 1 ? "" : "s"}`}
-            </button>
+                : pendingPotConfirmations > 0
+                  ? `Confirm ${pendingPotConfirmations} Pot Row${pendingPotConfirmations === 1 ? "" : "s"}`
+                  : `Import ${selectedCount} Transaction${selectedCount === 1 ? "" : "s"}`}
+            </Button>
           </div>
         </div>
       ) : null}
@@ -896,10 +1257,11 @@ export function ImportStatementDialog({
   open,
   onOpenChange,
   currencyCode,
+  pots = [],
 }: ImportStatementDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-xl bg-white p-space-300 sm:max-w-[720px] md:p-space-400">
+      <DialogContent className="max-h-[90dvh] w-[calc(100vw-2rem)] overflow-y-auto rounded-xl bg-white p-space-250 sm:max-w-[720px] md:p-space-400">
         <DialogHeader className="gap-space-150 text-left">
           <DialogTitle className="text-preset-1 text-grey-900">
             Import Bank Statement
@@ -914,6 +1276,7 @@ export function ImportStatementDialog({
         {open ? (
           <ImportStatementWizard
             currencyCode={currencyCode}
+            pots={pots}
             onClose={() => onOpenChange(false)}
           />
         ) : null}

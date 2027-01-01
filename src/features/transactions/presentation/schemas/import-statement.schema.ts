@@ -11,6 +11,8 @@ export const importStatementRowSchema = z.object({
     .int()
     .refine((value) => value !== 0, "Amount must not be zero."),
   recurring: z.boolean(),
+  potId: z.string().trim().min(1).nullable().optional(),
+  potSyncConfirmed: z.boolean().optional(),
 });
 
 export const importStatementPayloadSchema = z.object({
