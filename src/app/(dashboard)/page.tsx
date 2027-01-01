@@ -6,7 +6,6 @@ import { Skeleton } from "@/shared/presentation/components/ui/skeleton";
 import { getContainer } from "@/infrastructure/container";
 import { BalanceSummaryCards } from "@/features/balance/presentation";
 import { OverviewView } from "@/features/overview/presentation";
-import { AddTransactionButton } from "@/features/transactions/presentation";
 
 export const metadata: Metadata = {
   title: "Overview | Personal Finance Tracker",
@@ -83,17 +82,14 @@ async function OverviewContent({
       <PageHeader
         title="Overview"
         action={
-          <div className="flex flex-wrap items-center gap-space-150">
-            <MonthSelector
-              activeMonthKey={data.monthNavigation.activeMonthKey}
-              activeMonthLabel={data.monthNavigation.activeMonthLabel}
-              previousMonthKey={data.monthNavigation.previousMonthKey}
-              nextMonthKey={data.monthNavigation.nextMonthKey}
-              currentMonthKey={data.monthNavigation.currentMonthKey}
-              isCurrentMonth={data.monthNavigation.isCurrentMonth}
-            />
-            <AddTransactionButton currencySymbol={data.currencySymbol} />
-          </div>
+          <MonthSelector
+            activeMonthKey={data.monthNavigation.activeMonthKey}
+            activeMonthLabel={data.monthNavigation.activeMonthLabel}
+            previousMonthKey={data.monthNavigation.previousMonthKey}
+            nextMonthKey={data.monthNavigation.nextMonthKey}
+            currentMonthKey={data.monthNavigation.currentMonthKey}
+            isCurrentMonth={data.monthNavigation.isCurrentMonth}
+          />
         }
       />
       <div className="flex flex-col gap-space-400">
