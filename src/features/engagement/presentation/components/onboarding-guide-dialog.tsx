@@ -50,7 +50,7 @@ const ONBOARDING_STEPS: readonly TourStep[] = [
     icon: Receipt,
     title: "Transactions & Statement Import",
     description:
-      "See your latest activity here, add manual transactions with + Add Transaction, or upload PDF/CSV bank statements (with Pot sync confirmation) on the Transactions page.",
+      "See your latest activity here, or head to the Transactions page to add manual entries and upload PDF/CSV bank statements (with Pot sync confirmation).",
   },
   {
     target: "budgets",
@@ -64,7 +64,7 @@ const ONBOARDING_STEPS: readonly TourStep[] = [
     icon: Bell,
     title: "Reminders & Weekly Reports",
     description:
-      "Open the Alerts bell anytime to see bills due soon, overspent budgets, uncategorized transactions, and your 7-day spending report. Customize every toggle in Profile.",
+      "Open Alerts in the sidebar anytime to see bills due soon, overspent budgets, uncategorized transactions, and your 7-day spending report. Customize every toggle in Profile.",
   },
 ];
 
@@ -79,6 +79,19 @@ const HIGHLIGHT_PADDING = 8;
 const POPOVER_MAX_WIDTH = 420;
 const VIEWPORT_MARGIN = 16;
 const POPOVER_ESTIMATED_HEIGHT = 240;
+
+function findVisibleTourElement(target: string): HTMLElement | null {
+  const nodes = document.querySelectorAll<HTMLElement>(
+    `[data-tour="${target}"]`,
+  );
+  for (const node of nodes) {
+    const rect = node.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      return node;
+    }
+  }
+  return null;
+}
 
 export interface OnboardingGuideDialogProps {
   readonly initialStatus: OnboardingStatus;
@@ -104,20 +117,13 @@ export function OnboardingGuideDialog({
       height: window.innerHeight,
     });
 
-    const el = document.querySelector<HTMLElement>(
-      `[data-tour="${step.target}"]`,
-    );
+    const el = findVisibleTourElement(step.target);
     if (!el) {
       setTargetRect(null);
       return;
     }
 
     const rect = el.getBoundingClientRect();
-    if (rect.width === 0 && rect.height === 0) {
-      setTargetRect(null);
-      return;
-    }
-
     setTargetRect({
       top: rect.top,
       left: rect.left,
@@ -131,9 +137,7 @@ export function OnboardingGuideDialog({
       return;
     }
 
-    const el = document.querySelector<HTMLElement>(
-      `[data-tour="${step.target}"]`,
-    );
+    const el = findVisibleTourElement(step.target);
     if (el) {
       el.scrollIntoView({ behavior: "smooth", block: "center" });
     }
