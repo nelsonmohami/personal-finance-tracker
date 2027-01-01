@@ -39,7 +39,7 @@ export function MobileTopBar({ user, alertsSlot }: MobileTopBarProps) {
       </Link>
 
       <div className="flex items-center gap-space-150">
-        {!isProfilePage ? alertsSlot : null}
+        {alertsSlot}
         <Link
           href="/profile"
           aria-current={isProfilePage ? "page" : undefined}
