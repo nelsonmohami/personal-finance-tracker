@@ -72,6 +72,7 @@ import {
   BetterAuthAdapter,
   DrizzleUserRepository,
   createBetterAuth,
+  isGoogleAuthConfigured,
   type BetterAuthInstance,
 } from "@/features/identity/infrastructure";
 
@@ -116,6 +117,7 @@ export interface AppContainer {
   readonly updateEngagementPreferencesUseCase: UpdateEngagementPreferencesUseCase;
   readonly updateOnboardingStatusUseCase: UpdateOnboardingStatusUseCase;
   readonly auth: BetterAuthInstance;
+  readonly isGoogleAuthEnabled: boolean;
   readonly authRouteHandlers: AuthRouteHandlers;
   readonly userRepository: UserRepository;
   readonly authService: AuthServicePort;
@@ -288,7 +290,14 @@ export function createContainer(
     clock,
   );
 
-  const auth = overrides.auth ?? createBetterAuth(db);
+  const isGoogleAuthEnabled = isGoogleAuthConfigured();
+  const auth =
+    overrides.auth ??
+    createBetterAuth(db, {
+      onOAuthAccountCreated: async (userId) => {
+        await userSeeder.initializeEmptyAccount(userId, 0);
+      },
+    });
   const authRouteHandlers = toNextJsHandler(auth);
   const betterAuthAdapter = new BetterAuthAdapter(auth);
 
@@ -384,6 +393,7 @@ export function createContainer(
     updateEngagementPreferencesUseCase,
     updateOnboardingStatusUseCase,
     auth,
+    isGoogleAuthEnabled,
     authRouteHandlers,
     userRepository,
     authService,
