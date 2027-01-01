@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Sparkles } from "lucide-react";
 import { Button } from "@/shared/presentation/components/ui/button";
 import { toast } from "@/shared/presentation/components/ui/sonner";
+import { cn } from "@/shared/presentation/lib/utils";
 import type { EngagementPreferencesDto } from "@/features/engagement/application";
 import {
   updateEngagementPreferencesAction,
@@ -37,6 +38,67 @@ export function EngagementSettingsCard({
   );
   const [isSaving, startSaving] = useTransition();
   const [isReplaying, startReplaying] = useTransition();
+  const [isHighlighted, setIsHighlighted] = useState(false);
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const triggerFocusHighlight = useCallback(() => {
+    sectionRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+    setIsHighlighted(true);
+
+    if (highlightTimerRef.current) {
+      clearTimeout(highlightTimerRef.current);
+    }
+    highlightTimerRef.current = setTimeout(() => {
+      setIsHighlighted(false);
+    }, 1500);
+
+    if (window.location.hash === "#notification-settings") {
+      window.history.replaceState(
+        null,
+        "",
+        `${window.location.pathname}${window.location.search}`,
+      );
+    }
+  }, []);
+
+  useEffect(() => {
+    let mountTimer: ReturnType<typeof setTimeout> | null = null;
+
+    if (window.location.hash === "#notification-settings") {
+      mountTimer = setTimeout(triggerFocusHighlight, 120);
+    }
+
+    function handleHashChange() {
+      if (window.location.hash === "#notification-settings") {
+        triggerFocusHighlight();
+      }
+    }
+
+    function handleFocusEvent() {
+      triggerFocusHighlight();
+    }
+
+    window.addEventListener("hashchange", handleHashChange);
+    window.addEventListener("focus-notification-settings", handleFocusEvent);
+
+    return () => {
+      if (mountTimer) {
+        clearTimeout(mountTimer);
+      }
+      if (highlightTimerRef.current) {
+        clearTimeout(highlightTimerRef.current);
+      }
+      window.removeEventListener("hashchange", handleHashChange);
+      window.removeEventListener(
+        "focus-notification-settings",
+        handleFocusEvent,
+      );
+    };
+  }, [triggerFocusHighlight]);
 
   const isDirty =
     remindBillsDueSoon !== preferences.remindBillsDueSoon ||
@@ -82,8 +144,13 @@ export function EngagementSettingsCard({
 
   return (
     <section
+      id="notification-settings"
+      ref={sectionRef}
       aria-labelledby="engagement-settings-heading"
-      className="flex flex-col gap-space-300 rounded-xl bg-white p-space-300 md:p-space-400"
+      className={cn(
+        "flex scroll-mt-space-400 flex-col gap-space-300 rounded-xl bg-white p-space-300 transition-all duration-500 md:p-space-400",
+        isHighlighted && "ring-2 ring-green ring-offset-2 ring-offset-beige-100 shadow-lg",
+      )}
     >
       <div className="flex flex-col gap-space-50">
         <h2
@@ -93,8 +160,8 @@ export function EngagementSettingsCard({
           Reminders &amp; Notifications
         </h2>
         <p className="text-preset-4 text-grey-500">
-          Choose which in-app reminders and notifications appear in your
-          Overview Notification Center.
+          Choose which in-app reminders and notifications appear in your Alerts
+          panel.
         </p>
       </div>
 

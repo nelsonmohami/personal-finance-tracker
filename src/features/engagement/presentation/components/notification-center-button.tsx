@@ -236,8 +236,13 @@ export function NotificationCenterButton({
             <div className="flex justify-end border-t border-grey-100 pt-space-150">
               <Button asChild variant="ghost" size="sm">
                 <Link
-                  href="/profile"
-                  onClick={() => setOpen(false)}
+                  href="/profile#notification-settings"
+                  onClick={() => {
+                    setOpen(false);
+                    window.dispatchEvent(
+                      new CustomEvent("focus-notification-settings"),
+                    );
+                  }}
                   className="inline-flex items-center gap-space-100 text-preset-5-bold text-grey-500 hover:text-grey-900"
                 >
                   <Settings className="size-4" aria-hidden="true" />
