@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { LogOut, RotateCcw, ShieldAlert, Trash2 } from "lucide-react";
 import { PageHeader } from "@/shared/presentation/components/layout/page-header";
 import { useNavigationProgress } from "@/shared/presentation/components/layout/navigation-progress-bar";
@@ -15,9 +15,10 @@ import { SecurityCard } from "./security-card";
 
 export interface ProfileViewProps {
   readonly profile: UserProfileDto;
+  readonly engagementCard?: ReactNode;
 }
 
-export function ProfileView({ profile }: ProfileViewProps) {
+export function ProfileView({ profile, engagementCard }: ProfileViewProps) {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
   const [isSigningOut, startSignOut] = useTransition();
@@ -60,6 +61,7 @@ export function ProfileView({ profile }: ProfileViewProps) {
           </div>
 
           <div className="flex flex-col gap-space-300">
+            {engagementCard}
             <SecurityCard profile={profile} />
 
             {/* Danger Zone */}

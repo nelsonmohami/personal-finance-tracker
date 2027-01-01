@@ -5,6 +5,10 @@ import { PageHeader } from "@/shared/presentation/components/layout/page-header"
 import { Skeleton } from "@/shared/presentation/components/ui/skeleton";
 import { getContainer } from "@/infrastructure/container";
 import { BalanceSummaryCards } from "@/features/balance/presentation";
+import {
+  NotificationCenterButton,
+  OnboardingGuideDialog,
+} from "@/features/engagement/presentation";
 import { OverviewView } from "@/features/overview/presentation";
 import { AddTransactionButton } from "@/features/transactions/presentation";
 
@@ -71,12 +75,19 @@ async function OverviewContent({
     searchParams,
   ]);
 
-  const data = await container.getDashboardOverviewUseCase.execute({
-    userId: session.userId,
-    currencyCode: session.currency,
-    month: pickFirst(resolvedSearchParams.month),
-    financialMonthStartDay: session.financialMonthStartDay,
-  });
+  const [data, engagement] = await Promise.all([
+    container.getDashboardOverviewUseCase.execute({
+      userId: session.userId,
+      currencyCode: session.currency,
+      month: pickFirst(resolvedSearchParams.month),
+      financialMonthStartDay: session.financialMonthStartDay,
+    }),
+    container.getEngagementSummaryUseCase.execute({
+      userId: session.userId,
+      currencyCode: session.currency,
+      financialMonthStartDay: session.financialMonthStartDay,
+    }),
+  ]);
 
   return (
     <>
@@ -84,33 +95,43 @@ async function OverviewContent({
         title="Overview"
         action={
           <div className="flex flex-wrap items-center gap-space-150">
-            <MonthSelector
-              activeMonthKey={data.monthNavigation.activeMonthKey}
-              activeMonthLabel={data.monthNavigation.activeMonthLabel}
-              previousMonthKey={data.monthNavigation.previousMonthKey}
-              nextMonthKey={data.monthNavigation.nextMonthKey}
-              currentMonthKey={data.monthNavigation.currentMonthKey}
-              isCurrentMonth={data.monthNavigation.isCurrentMonth}
-            />
+            <div data-tour="month-selector" className="w-full sm:w-auto">
+              <MonthSelector
+                activeMonthKey={data.monthNavigation.activeMonthKey}
+                activeMonthLabel={data.monthNavigation.activeMonthLabel}
+                previousMonthKey={data.monthNavigation.previousMonthKey}
+                nextMonthKey={data.monthNavigation.nextMonthKey}
+                currentMonthKey={data.monthNavigation.currentMonthKey}
+                isCurrentMonth={data.monthNavigation.isCurrentMonth}
+              />
+            </div>
+            <div data-tour="notifications">
+              <NotificationCenterButton summary={engagement} />
+            </div>
             <AddTransactionButton currencySymbol={data.currencySymbol} />
           </div>
         }
       />
+      <OnboardingGuideDialog
+        initialStatus={engagement.preferences.onboardingStatus}
+      />
       <div className="flex flex-col gap-space-400">
-        <BalanceSummaryCards
-          formattedCurrent={data.balance.formattedCurrent}
-          formattedIncome={data.balance.formattedIncome}
-          formattedExpenses={data.balance.formattedExpenses}
-          currentCents={data.balance.currentCents}
-          incomeCents={data.balance.incomeCents}
-          expensesCents={data.balance.expensesCents}
-          currencySymbol={data.currencySymbol}
-          periodLabel={
-            data.monthNavigation.isCurrentMonth
-              ? undefined
-              : data.monthNavigation.activeMonthLabel
-          }
-        />
+        <div data-tour="balance">
+          <BalanceSummaryCards
+            formattedCurrent={data.balance.formattedCurrent}
+            formattedIncome={data.balance.formattedIncome}
+            formattedExpenses={data.balance.formattedExpenses}
+            currentCents={data.balance.currentCents}
+            incomeCents={data.balance.incomeCents}
+            expensesCents={data.balance.expensesCents}
+            currencySymbol={data.currencySymbol}
+            periodLabel={
+              data.monthNavigation.isCurrentMonth
+                ? undefined
+                : data.monthNavigation.activeMonthLabel
+            }
+          />
+        </div>
         <OverviewView data={data} />
       </div>
     </>
