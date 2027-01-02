@@ -62,14 +62,15 @@ Each cohesive domain capability is modeled as a bounded context under `src/featu
 
 | Context | Location | Role | Key Aggregates, Entities & Services |
 | :--- | :--- | :--- | :--- |
-| **`shared`** | `src/shared/` | Shared Kernel & shared UI primitives | `Money` VO (integer cents), `Currency` VO (`ZAR`, `USD`, `EUR`, `GBP`), `ThemeColor` VO, `TransactionCategory` VO, `Pagination` VO, `ReferenceDatePolicy`, `DomainError` hierarchy, `UnitOfWork` / `Clock` / `UserSeederPort` ports, shared UI (`ui/`, `layout/`, `lib/utils.ts`) |
-| **`identity`** | `src/features/identity/` | Authentication, onboarding & profile settings | `User` entity (`rename`, `changeImage`, `changeCurrency`), `Email` VO, `RegisterUserUseCase` (clean-slate or opt-in starter seeding), `LoginUserUseCase`, `LoginDemoUseCase`, `LogoutUserUseCase`, `GetUserProfileUseCase`, `UpdateProfileUseCase`, `UpdateCurrencyPreferenceUseCase`, `ChangePasswordUseCase`, `ResetAccountDataUseCase`, `DeleteAccountUseCase` |
+| **`shared`** | `src/shared/` | Shared Kernel & shared UI primitives | `Money` VO (integer cents), `Currency` VO (`ZAR`, `USD`, `EUR`, `GBP`), `FinancialMonth` VO, `ThemeColor` VO, `TransactionCategory` VO (11 categories including `Pots`), `Pagination` VO, `ReferenceDatePolicy`, `DomainError` hierarchy, `UnitOfWork` / `Clock` / `UserSeederPort` ports, shared UI (`ui/` including `PageActionButton` & centralized `DialogContent`, `layout/` including `Sidebar`, `MobileTopBar`, `BottomNav`, `MonthSelector`, `lib/utils.ts`) |
+| **`identity`** | `src/features/identity/` | Authentication, Google OAuth, onboarding & profile settings | `User` entity (`rename`, `changeImage`, `changeCurrency`, `changeFinancialMonthStartDay`), `Email` VO, Better Auth + conditional Google OAuth (`isGoogleAuthConfigured`), `RegisterUserUseCase` (clean-slate or opt-in dynamic 3-month starter seeding), `LoginUserUseCase`, `LoginDemoUseCase`, `LogoutUserUseCase`, `GetUserProfileUseCase` (`hasPassword` detection), `UpdateProfileUseCase`, `UpdateCurrencyPreferenceUseCase`, `UpdateFinancialMonthStartDayUseCase`, `ChangePasswordUseCase`, `ResetAccountDataUseCase`, `DeleteAccountUseCase` |
 | **`balance`** | `src/features/balance/` | Account cash balance, reconciliation & totals | `AccountBalance` aggregate (`debit`, `credit`, `update`, `applyTransaction`, `revertTransaction`, `replaceTransaction` enforcing non-negative balances), `AccountBalanceRepository` port, `GetAccountBalanceUseCase`, `UpdateAccountBalanceUseCase` |
-| **`transactions`** | `src/features/transactions/` | Ledger history, manual CRUD & statement import | `Transaction` entity (`source`, `externalId`), `TransactionSort` VO, statement import services (`csv-parser`, `csv-column-detector`, `pdf-statement-parser`, `transaction-categorizer`, `import-fingerprint`), `PdfTextExtractorPort` (`UnpdfTextExtractor`), `ListTransactionsUseCase`, `Create/Update/DeleteTransactionUseCase`, `ParsePdfStatementUseCase`, `ImportTransactionsUseCase` |
-| **`budgets`** | `src/features/budgets/` | Monthly spending caps per category | `Budget` aggregate, `BudgetSpendingService` (spending & remaining math), `Create/Update/DeleteBudgetUseCase`, `GetBudgetsSummaryUseCase` |
-| **`pots`** | `src/features/pots/` | Savings goals & balance transfers | `Pot` aggregate (`deposit`, `withdraw`, `previewProgress`), `Create/Update/DeletePotUseCase`, `DepositToPotUseCase`, `WithdrawFromPotUseCase` |
-| **`recurring-bills`** | `src/features/recurring-bills/` | Monthly bill deduplication & due status | `RecurringBill` read model, `BillStatus` VO, `RecurringBillStatusPolicy` (Paid / Upcoming / Due Soon), `ListRecurringBillsUseCase` |
-| **`overview`** | `src/features/overview/` | Dashboard read-model composition | `GetDashboardOverviewUseCase` (composes read ports in parallel for `/`) |
+| **`transactions`** | `src/features/transactions/` | Ledger history, manual CRUD & statement import | `Transaction` entity (`source`, `externalId`), `TransactionSort` VO (with same-day `createdAt` tie-breaking), statement import services (`csv-parser`, `csv-column-detector`, `pdf-statement-parser`, `transaction-categorizer`, `pot-statement-match`, `import-fingerprint`), `PdfTextExtractorPort` (`UnpdfTextExtractor`), `ListTransactionsUseCase`, `Create/Update/DeleteTransactionUseCase`, `ParsePdfStatementUseCase`, `ImportTransactionsUseCase` (with confirmed pot sync) |
+| **`budgets`** | `src/features/budgets/` | Monthly spending caps per category | `Budget` aggregate, `BudgetSpendingService` (spending & remaining math scoped to active/selected `FinancialMonth`), `Create/Update/DeleteBudgetUseCase`, `GetBudgetsSummaryUseCase` |
+| **`pots`** | `src/features/pots/` | Savings goals & balance transfers | `Pot` aggregate (`deposit`, `withdraw`, `previewProgress`), `Create/Update/DeletePotUseCase`, `DepositToPotUseCase`, `WithdrawFromPotUseCase`, `TransferBetweenPotsUseCase` (all recording `"Pots"` ledger transactions) |
+| **`recurring-bills`** | `src/features/recurring-bills/` | Monthly bill deduplication & due status | `RecurringBill` read model, `BillStatus` VO, `RecurringBillStatusPolicy` (Paid / Upcoming / Due Soon across current & previous financial months), `ListRecurringBillsUseCase` |
+| **`engagement`** | `src/features/engagement/` | Onboarding tour, in-app reminders & notifications | `EngagementPreferences` entity, `EngagementAlertService`, `WeeklySpendingReportService`, `GetEngagementSummaryUseCase`, `UpdateEngagementPreferencesUseCase`, `UpdateOnboardingStatusUseCase`, `OnboardingGuideDialog`, `NotificationCenterButton`, `EngagementSettingsCard` |
+| **`overview`** | `src/features/overview/` | Dashboard read-model composition | `GetDashboardOverviewUseCase` (composes read ports in parallel for `/` scoped to active/selected `FinancialMonth`) |
 
 > **Design Note:** `recurring-bills` and `overview` intentionally omit an `infrastructure/` folder because neither owns a dedicated database table. `recurring-bills` reads through `TransactionRepository` from `transactions`, and `overview` composes read ports across `balance`, `pots`, `budgets`, `transactions`, and `recurring-bills`. Cross-context boundary rules are enforced by `eslint-plugin-boundaries` (`eslint.config.mjs`), explicitly permitting `pots` and `transactions` application use cases to import `balance` domain ports (`AccountBalanceRepository`) for atomic balance synchronization inside `UnitOfWork`.
 
@@ -103,8 +104,8 @@ Each cohesive domain capability is modeled as a bounded context under `src/featu
 
 - **Auth API Route & Proxy**: Authentication handlers are exposed under `/api/auth/[...all]`, with route protection enforced via `src/proxy.ts` and Server Component session guards.
 - **Responsive Shell (`src/app/(dashboard)/layout.tsx`)**:
-  - **Desktop (`lg` and up)**: Sticky collapsible `Sidebar` (`300px` expanded, `88px` minimized) with brand logo, active-route indicator, collapse toggle, and footer **Profile** (`/profile`) + Logout actions.
-  - **Tablet & Mobile (`< lg`)**: Fixed `BottomNav` (6 equal-width navigation items covering the 5 primary routes plus **Profile** `/profile`; icon + label on tablet `md`, icon-only with screen-reader labels on mobile).
+  - **Desktop (`lg` and up)**: Sticky collapsible `Sidebar` (`300px` expanded, `88px` minimized) with brand logo, active-route indicator, and footer **Alerts** (injected via `alertsSlot`), **Profile** (`/profile`), and **Minimize Menu** toggle.
+  - **Tablet & Mobile (`< lg`)**: Sticky `MobileTopBar` (`56px` height, `rounded-b-lg`) with brand logo, **Alerts** bell, and **Profile** avatar, paired with a fixed 5-tab `BottomNav` (`Overview`, `Transactions`, `Budgets`, `Pots`, `Recurring Bills`; icon + label on tablet `md`, icon-only with screen-reader labels on mobile).
 - **URL-Driven Query State**: Search, sort, category filter, and pagination state on `/transactions` and `/recurring-bills` live in URL `searchParams` for SSR-friendly, bookmarkable, and cross-page deep-linkable views (e.g., `/transactions?category=Dining%20Out`).
 
 ---
@@ -299,6 +300,21 @@ src/
     │       ├── domain/                       # Deduplication & 5-day Due Soon boundary tests
     │       └── application/                  # Search, sort & summary aggregation tests
     │
+    ├── engagement/                           # Onboarding, Reminders & Notifications Domain
+    │   ├── domain/
+    │   │   ├── entities/engagement-preferences.ts
+    │   │   ├── services/                     # engagement-alert.service.ts, weekly-spending-report.service.ts
+    │   │   └── repositories/engagement-preferences.repository.ts
+    │   ├── application/
+    │   │   └── use-cases/                    # GetEngagementSummary, UpdateEngagementPreferences, UpdateOnboardingStatus
+    │   ├── infrastructure/
+    │   │   └── drizzle-engagement-preferences.repository.ts
+    │   ├── presentation/
+    │   │   ├── actions/engagement.actions.ts
+    │   │   ├── schemas/engagement.schema.ts
+    │   │   └── components/                   # NotificationCenterButton, OnboardingGuideDialog, EngagementSettingsCard
+    │   └── tests/                            # Domain alert/report tests & application use-case tests
+    │
     └── overview/                             # Overview Read-Model Composition
         ├── application/
         │   └── use-cases/get-dashboard-overview.use-case.ts
@@ -308,7 +324,7 @@ src/
             └── application/                  # Parallel aggregation & top-N slicing tests
 ```
 
-> **Current Implementation Status:** All bounded contexts (`shared`, `identity`, `balance`, `transactions`, `budgets`, `pots`, `recurring-bills`, `overview`), PostgreSQL persistence & Drizzle migrations, User Profile & Settings (`/profile`), Manual Balance Reconciliation & Transaction CRUD, and PDF/CSV Bank Statement Import are implemented and covered by colocated Vitest unit and PostgreSQL integration tests.
+> **Current Implementation Status:** All v1 bounded contexts (`shared`, `identity` including Google OAuth, `balance`, `transactions` including PDF/CSV import & pot sync, `budgets`, `pots` including pot-to-pot transfers, `recurring-bills`, `engagement`, `overview`) and PostgreSQL Drizzle migrations (`0000`–`0004`) are implemented and covered by colocated Vitest unit and PostgreSQL integration tests (54 test files, 285 tests).
 
 ---
 
@@ -318,9 +334,9 @@ src/
    - `Money` stores all monetary values as **integer cents** with immutable operations (`add`, `subtract`, `percentageOf`, `format({ showSign, currency })`) to eliminate floating-point drift.
    - `Currency` supports `ZAR` (default, symbol `R`), `USD` (`$`), `EUR` (`€`), and `GBP` (`£`); switching display currency updates formatting and input prefixes only, with no FX conversion.
 
-2. **Reference Date Policy (`src/shared/domain/services/reference-date.ts`)**
-   - Initial seeded transactions end on **August 19, 2024** (`2024-08-19`).
-   - Evaluating monthly spending or bill status against `new Date()` would show `R0.00` spent and misclassify recurring bills for seeded accounts.
+2. **Reference Date & Financial Month Policy (`src/shared/domain/services/reference-date.ts`, `src/shared/domain/value-objects/financial-month.ts`)**
+   - Starter sample data is generated dynamically spanning the **3 months leading up to `Clock.now()`** rather than hardcoded 2024 dates.
+   - `FinancialMonth` computes period boundaries (`[startDate, endDate]`) anchored to each user's configurable `financialMonthStartDay` (`1..28`, default `1`) and supports previous/next month navigation across Overview, Transactions, Budgets, and Recurring Bills.
    - `ReferenceDatePolicy.resolve(latestTransactionDate, now)` derives the active timeline date from the user's latest transaction, falling back to `now` when no transactions exist.
 
 3. **Recurring Bills Policy (`src/features/recurring-bills/domain/services/recurring-bill-policy.ts`)**

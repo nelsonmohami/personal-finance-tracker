@@ -14,7 +14,7 @@ Personal Finance Tracker is a full-stack personal finance web application that h
 ### 1.2 In-Scope Capabilities
 1. **Authentication, Onboarding, Profile & Preferences (`identity`)** — Email/password and **Google OAuth** registration/login, clean-slate onboarding with optional starting balance and opt-in dynamic starter dataset seeding (3 months back from current date), pre-seeded demo-account exploration, skippable **onboarding guide**, route protection, per-user data isolation, user profile management (display name, avatar), configurable display currency (defaulting to `ZAR`), configurable **financial month start day**, reminder/notification preferences, password security, financial data reset, and permanent account deletion.
 2. **Account Balance (`balance`)** — Tracking and manually reconciling current available balance, total income, and total expenses, kept atomically consistent with manual/imported transactions and savings pot transfers.
-3. **Overview Dashboard (`overview`)** — Unified at-a-glance summary of balances (with quick balance editing and `+ Add Transaction`), savings pots, category budgets, recent transactions, and recurring bills with active financial month context, historical month navigation, and deep links to detail pages.
+3. **Overview Dashboard (`overview`)** — Unified at-a-glance summary of balances (with quick balance editing), savings pots, category budgets, recent transactions, and recurring bills with active financial month context, historical month navigation, interactive 6-step spotlight onboarding tour, and deep links to detail pages.
 4. **Transactions Ledger & Statement Import (`transactions`)** — Searchable, category-filterable, sortable, paginated transaction history synced with URL query parameters, active/previous financial month visibility, full manual transaction CRUD (create/edit/delete with atomic balance sync), automatic transaction recording for pot transfers, `Pots` category sync from linked bank/statements with quick Yes/No confirmation and duplicate prevention, and guided PDF/CSV bank statement import (including password-protected PDFs, CSV column mapping, keyword auto-categorization, duplicate-safe fingerprinting, and balance reconciliation).
 5. **Category Budgets (`budgets`)** — Monthly spending limits per category scoped to the user's active or selected previous financial month, with donut chart breakdown, real-time spending/remaining calculations, and latest category transactions.
 6. **Savings Pots (`pots`)** — Goal-based savings buckets with atomic balance transfers (add/withdraw/pot-to-pot), automatic transaction recording, live progress previews, and automatic refund on deletion.
@@ -124,7 +124,7 @@ The system SHALL allow new users to register at `/signup` with name, email, and 
   - **THEN** the system initializes `accountBalances` with `currentCents = 0`, `incomeCents = 0`, `expensesCents = 0` inside `UnitOfWork`.
 - **Scenario: Registering with sample starter data opted in**
   - **WHEN** a visitor completes `/signup` with the **"Start with sample data"** option enabled
-  - **THEN** the system seeds starter balance (`current = 483600`, `income = 381425`, `expenses = 170050` cents), transactions (spanning June–August 2024 with latest timestamp `2024-08-19T14:23:11Z`), category budgets, and savings pots scoped to that user inside `UnitOfWork`.
+  - **THEN** the system seeds starter balance (`current = 483600`, `income = 381425`, `expenses = 170050` cents), transactions (dynamically anchored to the 3 months leading up to `Clock.now()`), category budgets, and savings pots scoped to that user inside `UnitOfWork`.
 - **Scenario: Duplicate email registration**
   - **WHEN** a visitor submits an email already associated with an existing account
   - **THEN** registration fails with a `ConflictError` and displays an inline error without leaking sensitive account details.
@@ -142,12 +142,15 @@ The system SHALL allow authenticated users to view and update their preferred di
   - **WHEN** a request attempts to save an unknown or malformed currency code
   - **THEN** the system rejects the update with `ValidationError` and preserves the user's current currency preference.
 
-#### Requirement: Account Login & Demo Access
-The system SHALL authenticate existing users at `/login` via email/password and SHALL provide a one-click Demo Account option for immediate exploration.
+#### Requirement: Account Login, Google OAuth & Demo Access
+The system SHALL authenticate existing users at `/login` via email/password, SHALL support **Google OAuth** (`Continue with Google`) on `/login` and `/signup` whenever `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are configured (with trusted email account linking and idempotent zero-balance provisioning for first-time OAuth users), and SHALL provide a one-click Demo Account option for immediate exploration.
 
 - **Scenario: Valid login**
   - **WHEN** a user submits valid credentials on `/login`
   - **THEN** the system creates a session and redirects to `/`.
+- **Scenario: Google OAuth sign-in and first-time provisioning**
+  - **WHEN** a user completes Google OAuth on `/login` or `/signup`
+  - **THEN** the system links an existing account with the same verified email or creates a new user with an idempotently initialized `0`-cent `account_balances` row, starts a session, and redirects to `/`; if the user has no credential password, Profile → Security displays a Google-managed sign-in notice instead of the password-change form.
 - **Scenario: Invalid credentials**
   - **WHEN** a user submits an unknown email or incorrect password
   - **THEN** the system rejects login and displays a generic invalid-credentials message.
@@ -317,11 +320,11 @@ At `/transactions`, the system SHALL display the user's transactions paginated a
   - **THEN** an informative empty state is shown with a prompt to adjust or clear filters.
 
 #### Requirement: Manual Transaction Creation, Editing & Deletion
-The system SHALL allow authenticated users to create new income or expense transactions from `/` and `/transactions` (via `+ Add Transaction`), and to edit or delete their own transactions from `/transactions`, keeping `AccountBalance` atomically synchronized inside `UnitOfWork` and scoping all mutations strictly by `userId`.
+The system SHALL allow authenticated users to create new income or expense transactions from `/transactions` (via `+ Add Transaction`), and to edit or delete their own transactions from `/transactions`, keeping `AccountBalance` atomically synchronized inside `UnitOfWork`, preserving same-day timestamp ordering (`createdAt` tie-breaking), and scoping all mutations strictly by `userId`.
 
 - **Invariants:**
   - `name` is required, trimmed, and MUST be `1..80` characters.
-  - `category` MUST be one of the 10 canonical categories.
+  - `category` MUST be one of the 11 canonical categories (including `Pots`).
   - `amount` MUST be a strictly positive decimal (up to 2 decimal places), stored as negative integer cents for `expense` and positive integer cents for `income`.
   - `date` MUST be a valid calendar date; `recurring` is a boolean flag.
 - **Scenario: Creating an expense or income transaction**
@@ -432,10 +435,24 @@ Adding money to or withdrawing money from a pot MUST update both `Pot.total` and
   - **WHEN** a user attempts to withdraw an amount greater than `pot.total`
   - **THEN** submission is blocked / rejected with `InsufficientPotFundsError` and an inline error message.
 
-#### Requirement: Refund on Pot Deletion
+#### Requirement: Refund on Pot Deletion & Pot-to-Pot Transfers
 - **Scenario: Deleting a pot with saved funds**
   - **WHEN** a user confirms deletion of a pot holding `pot.total > 0`
   - **THEN** within a single `UnitOfWork` transaction, `pot.total` is credited back to `accountBalance.current` and the pot is deleted.
+- **Scenario: Transferring money between pots & recording ledger transactions**
+  - **WHEN** a user transfers an amount `T` from Pot A to Pot B (or deposits/withdraws on a pot)
+  - **THEN** the pot balance changes and a corresponding `"Pots"` ledger transaction execute atomically inside `UnitOfWork` (leaving `accountBalance.current` unchanged for pot-to-pot transfers).
+
+---
+
+### 3.8 User Engagement, Onboarding Guide, Reminders & Notifications (`engagement`)
+
+#### Requirement: Interactive Spotlight Onboarding Guide & In-App Alerts
+The system SHALL provide an optional, skippable 6-step spotlight onboarding tour on `/` pointing to live UI elements (replayable from `/profile`), and an in-app **Alerts** panel (accessible from the desktop `Sidebar` and sticky `MobileTopBar`) displaying user-configurable reminders (bills due soon, add to pot, uncategorized transactions), notifications (budget overspending at 80%+ / over limit, uncategorized transaction summaries), and a 7-day weekly spending report.
+
+- **Scenario: Managing notification settings from Alerts**
+  - **WHEN** a user clicks "Manage notification settings" inside the Alerts dialog
+  - **THEN** the app navigates to `/profile#notification-settings`, smoothly scrolls to the Reminders & Notifications card, and briefly highlights it.
 
 ---
 
@@ -478,20 +495,23 @@ All monetary columns store **integer cents**. Every user-owned table scopes reco
 
 | Entity | Key Fields | Constraints & Indexes |
 | :--- | :--- | :--- |
-| **`User`** (`users`) | `id` (PK), `name`, `email`, `emailVerified`, `image`, `currency` (default `'ZAR'`), `createdAt`, `updatedAt` | `UNIQUE(email)`, `CHECK(currency IN ('ZAR', 'USD', 'EUR', 'GBP'))` *(Better Auth also maintains `sessions`, `accounts`, and `verifications` tables with `ON DELETE CASCADE`)* |
+| **`User`** (`users`) | `id` (PK), `name`, `email`, `emailVerified`, `image`, `currency` (default `'ZAR'`), `financialMonthStartDay` (default `1`), `createdAt`, `updatedAt` | `UNIQUE(email)`, `CHECK(currency IN ('ZAR', 'USD', 'EUR', 'GBP'))`, `CHECK(financialMonthStartDay BETWEEN 1 AND 28)` *(Better Auth also maintains `sessions`, `accounts`, and `verifications` tables with `ON DELETE CASCADE`)* |
 | **`AccountBalance`** (`account_balances`) | `id` (PK), `userId` (FK → `users`), `currentCents`, `incomeCents`, `expensesCents`, `updatedAt` | `UNIQUE(userId)`, `CHECK(currentCents >= 0)`, `CHECK(incomeCents >= 0)`, `CHECK(expensesCents >= 0)` |
-| **`Transaction`** (`transactions`) | `id` (PK), `userId` (FK → `users`), `avatar`, `name`, `category`, `date`, `amountCents`, `recurring`, `source` (default `'manual'`), `externalId` (nullable), `createdAt` | `CHECK(category IN (...))`, `CHECK(source IN ('manual', 'csv_import', 'pdf_import', 'bank_sync'))`, `INDEX(userId, date DESC)`, `INDEX(userId, category, date DESC)`, `INDEX(userId, recurring)`, `UNIQUE(userId, externalId) WHERE externalId IS NOT NULL` |
-| **`Budget`** (`budgets`) | `id` (PK), `userId` (FK → `users`), `category`, `maximumCents`, `theme`, `createdAt`, `updatedAt` | `UNIQUE(userId, category)`, `CHECK(category IN (...))`, `CHECK(maximumCents > 0)` |
+| **`Transaction`** (`transactions`) | `id` (PK), `userId` (FK → `users`), `avatar`, `name`, `category`, `date`, `amountCents`, `recurring`, `source` (default `'manual'`), `externalId` (nullable), `createdAt` | `CHECK(category IN (..., 'Pots'))`, `CHECK(source IN ('manual', 'csv_import', 'pdf_import', 'bank_sync'))`, `INDEX(userId, date DESC)`, `INDEX(userId, category, date DESC)`, `INDEX(userId, recurring)`, `UNIQUE(userId, externalId) WHERE externalId IS NOT NULL` |
+| **`Budget`** (`budgets`) | `id` (PK), `userId` (FK → `users`), `category`, `maximumCents`, `theme`, `createdAt`, `updatedAt` | `UNIQUE(userId, category)`, `CHECK(category IN (..., 'Pots'))`, `CHECK(maximumCents > 0)` |
 | **`Pot`** (`pots`) | `id` (PK), `userId` (FK → `users`), `name` (max 30), `targetCents`, `totalCents` (default `0`), `theme`, `createdAt`, `updatedAt` | `INDEX(userId)`, `CHECK(char_length(btrim(name)) BETWEEN 1 AND 30)`, `CHECK(targetCents > 0)`, `CHECK(totalCents >= 0)` |
+| **`UserEngagementPreferences`** (`user_engagement_preferences`) | `userId` (PK, FK → `users`), `onboardingStatus` (default `'pending'`), `remindBillsDueSoon`, `remindAddToPot`, `remindUncategorizedTransactions`, `notifyBudgetOverspending`, `notifyUncategorizedTransactions`, `notifyWeeklySpendingReport`, `updatedAt` | `CHECK(onboardingStatus IN ('pending', 'completed', 'skipped'))` |
 
 ---
 
 ## 5. UI, Navigation, Accessibility & Non-Functional Requirements
 
 ### 5.1 Responsive Layout & Navigation (`ui-shell`)
-- **Desktop (`>= 1024px` / `lg`)**: Sticky left `Sidebar` (`300px` expanded, `88px` minimized via toggle button with `aria-expanded`) on `--grey-900` background, active item styled with `--beige-100` fill and `--green` left border, with a **Profile** (`/profile`) link and Logout action in the sidebar footer.
-- **Tablet (`768px–1023px` / `md`)**: Fixed bottom navigation bar (`74px` height) displaying icons and text labels for the 5 primary routes plus **Profile** (`/profile`).
-- **Mobile (`< 768px`)**: Fixed bottom navigation bar (`52px` height) displaying icons with `sr-only` labels for the 5 primary routes plus **Profile** (`/profile`, where Logout is also accessible).
+- **Desktop (`>= 1024px` / `lg`)**: Sticky left `Sidebar` (`300px` expanded, `88px` minimized via toggle button with `aria-expanded`) on `--grey-900` background, active item styled with `--beige-100` fill and `--green` left border, with **Alerts**, **Profile** (`/profile`), and **Minimize Menu** in the sidebar footer.
+- **Tablet (`768px–1023px` / `md`) & Mobile (`< 768px`)**:
+  - Sticky `MobileTopBar` (`56px` height, `--grey-900` background, `rounded-b-lg`) displaying the brand logo on the left and the **Alerts** bell (with badge) + **Profile** avatar on the right.
+  - Fixed `BottomNav` (`74px` tablet with labels, `52px` mobile with `sr-only` labels, `rounded-t-lg`) with **5 evenly spaced tabs** (`Overview`, `Transactions`, `Budgets`, `Pots`, `Recurring Bills`).
+  - Header action buttons (`PageActionButton`) display **icon-only** on mobile (`< sm`) and icon + bold label (`text-preset-4-bold`) on `sm+`; standard modals share centralized `DialogContent` defaults (`sm:max-w-[560px]`, mobile viewport safe scrolling).
 - **Content Container**: Centered max-width `1440px` over `--beige-100` canvas with `--white` rounded cards (`rounded-xl`).
 
 ### 5.2 Accessibility & Validation
@@ -518,25 +538,25 @@ All monetary columns store **integer cents**. Every user-owned table scopes reco
 | Manual Balance Reconciliation & Transaction CRUD | **Implemented** | Edit balance dialog on `/`, add/edit/delete transactions with atomic balance sync, clean-slate signup with optional starting balance & opt-in sample data, and `/profile` data reset (`manual-transactions-and-balance`) |
 | Bank Statement Import (PDF & CSV) | **Implemented** | Multi-step `.pdf` (including password-protected SA/international bank PDFs via `unpdf`) and `.csv` upload, column mapping, keyword auto-categorization, duplicate-safe fingerprinting (`external_id`), and balance reconciliation modes (`csv-statement-import`) |
 | Dynamic 3-Month Seeding & Financial Month Visibility | **Implemented** | Relative 3-month starter seeding, configurable financial month start day (`1..28`) in `/profile`, current month display & previous month browsing across `/`, `/transactions`, `/budgets`, and `/recurring-bills` (`dynamic-seeding-and-financial-months`) |
-| User Engagement, Onboarding Guide, Reminders & Notifications | **Implemented** | Skippable 4-step onboarding guide, configurable in-app reminders (bills due soon, add to pot, uncategorized transactions), notifications (budget overspending, uncategorized transactions, weekly spending report), and `/profile` preference toggles (`user-engagement-and-notifications`) |
-| Pot Transactions & Statement Pot Sync | **Implemented** | Auto-record `"Pots"` transactions on pot deposit/withdrawal and pot-to-pot transfers, plus bank/statement-only `"Pots"` sync with quick Yes/No legitimacy confirmation and duplicate prevention (`pot-transactions-and-sync`) |
-| Google OAuth Authentication | **Proposed (v1 Touchup)** | Sign in / sign up with Google via Better Auth |
+| User Engagement, Onboarding Guide, Reminders & Notifications | **Implemented** | Interactive 6-step spotlight onboarding guide (`data-tour` targets), configurable in-app Alerts panel in `Sidebar` & `MobileTopBar` (bills due soon, add to pot, uncategorized transactions, budget overspending, 7-day weekly spending report), `/profile#notification-settings` smooth-scroll highlight jump, and centralized `PageActionButton` & `DialogContent` primitives (`user-engagement-and-notifications`) |
+| Pot Transactions & Statement Pot Sync | **Implemented** | Auto-record `"Pots"` transactions on pot deposit/withdrawal and pot-to-pot transfers, same-day timestamp ordering, plus bank/statement-only `"Pots"` sync with quick Yes/No legitimacy confirmation and duplicate prevention (`pot-transactions-and-sync`) |
+| Google OAuth Authentication | **Implemented** | Sign in / sign up with Google via Better Auth (`GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`), trusted email account linking, idempotent zero-balance provisioning, and passwordless Profile Security UX (`google-auth`) |
 
 ---
 
 ## 7. Release Roadmap (v1, v2 & v3)
 
-### 7.1 Version 1 (`v1`) — Personal Finance Workspace *(Implemented + Touchups)*
-v1 delivers a complete, self-contained personal finance tracker for an individual user with per-user PostgreSQL persistence, manual financial controls, and bank statement imports — requiring zero paid third-party banking APIs:
+### 7.1 Version 1 (`v1`) — Personal Finance Workspace *(Implemented)*
+v1 delivers a complete, self-contained personal finance tracker for an individual user with per-user PostgreSQL persistence, manual financial controls, bank statement imports, user engagement alerts, and Google OAuth — requiring zero paid third-party banking APIs:
 
-- **Authentication, Onboarding & Profile (`/login`, `/signup`, `/profile`)**: Email/password registration and login via Better Auth, **Google OAuth** *(touchup)*, clean-slate onboarding with optional starting balance, opt-in **dynamic 3-month starter dataset seeding** *(touchup — relative to current date)*, pre-seeded demo account (`demo@finance.app`), display name and avatar presets, configurable display currency (`ZAR` default, `USD`, `EUR`, `GBP` with no FX conversion), configurable **financial month start day** *(touchup)*, **reminder & notification settings** *(touchup)*, password change, session sign-out, financial data reset, and cascading account deletion with demo-account guards.
-- **Overview Dashboard & Balance Reconciliation (`/`)**: Current Balance, Income, and Expenses summary cards, manual `Edit Balance` reconciliation dialog, quick `+ Add Transaction` header action, **active & previous financial month switcher** *(touchup)*, and live summary widgets linking to Pots, Budgets, Transactions, and Recurring Bills.
-- **Transactions Ledger, Manual CRUD & Statement Import (`/transactions`)**: URL-synced search, category filter, 6 sort orders, and 10-per-page pagination; **current & previous financial month display/filtering** *(touchup)*; manual create/edit/delete transactions with atomic `AccountBalance` sync; **automatic transaction recording for pot transfers** *(touchup)*; **`Pots` category sync for linked bank/statements with quick Yes/No confirmation and duplicate prevention** *(touchup)*; guided `.pdf` (including password-protected SA & international bank PDFs via `unpdf`) and RFC-4180 `.csv` statement import with column mapping, keyword auto-categorization, format-agnostic `external_id` deduplication, and 3 balance reconciliation modes.
-- **Category Budgets (`/budgets`)**: Monthly spending caps per canonical category, interactive donut chart, real-time spent/remaining calculations scoped to the **active or selected previous financial month** *(touchup)*, duplicate-category prevention, and latest 3 category transactions with deep links to `/transactions`.
-- **Savings Pots (`/pots`)**: Goal-based savings pots with CRUD, atomic deposit/withdrawal/pot-to-pot transfers with live two-tone progress previews, **transaction ledger recording** *(touchup)*, and automatic balance refund on pot deletion.
-- **Recurring Bills (`/recurring-bills`)**: Deduplicated monthly vendor bills with Paid, Upcoming, and 5-day Due Soon classification across **current and previous financial months** *(touchup)*, summary totals, and URL-synced search and sorting.
-- **User Engagement, Reminders & Notifications *(touchup)***: Optional, skippable **onboarding guide**; configurable **reminders** for bills due soon, adding to pots, and uncategorized transactions; **notifications** for budget overspending, uncategorized transactions, and a weekly spending report.
-- **Architecture & Verification**: Clean Architecture + DDD bounded contexts enforced by `eslint-plugin-boundaries`, integer-cent `Money` precision, `UnitOfWork` transactional integrity, responsive desktop/tablet/mobile shell with keyboard accessibility, and colocated Vitest unit and PostgreSQL integration tests.
+- **Authentication, Onboarding & Profile (`/login`, `/signup`, `/profile`)**: Email/password registration and login plus **Google OAuth** via Better Auth, clean-slate onboarding with optional starting balance, opt-in **dynamic 3-month starter dataset seeding** (relative to current date), pre-seeded demo account (`demo@finance.app`), display name and avatar presets, configurable display currency (`ZAR` default, `USD`, `EUR`, `GBP` with no FX conversion), configurable **financial month start day (`1..28`)**, **reminder & notification settings**, password change (with passwordless OAuth notice), session sign-out, financial data reset, and cascading account deletion with demo-account guards.
+- **Overview Dashboard & Balance Reconciliation (`/`)**: Current Balance, Income, and Expenses summary cards, manual `Edit Balance` reconciliation dialog, **active & previous financial month switcher**, optional **6-step interactive spotlight onboarding tour**, and live summary widgets linking to Pots, Budgets, Transactions, and Recurring Bills.
+- **Transactions Ledger, Manual CRUD & Statement Import (`/transactions`)**: URL-synced search, category filter (11 canonical categories including `Pots`), 6 sort orders, same-day timestamp ordering, and 10-per-page pagination; **current & previous financial month display/filtering**; manual create/edit/delete transactions with atomic `AccountBalance` sync; **automatic transaction recording for pot transfers**; **`Pots` category sync for linked bank/statements with quick Yes/No confirmation and duplicate prevention**; guided `.pdf` (including password-protected SA & international bank PDFs via `unpdf`) and RFC-4180 `.csv` statement import with column mapping, keyword auto-categorization, format-agnostic `external_id` deduplication, and 3 balance reconciliation modes.
+- **Category Budgets (`/budgets`)**: Monthly spending caps per canonical category, interactive donut chart, real-time spent/remaining calculations scoped to the **active or selected previous financial month**, duplicate-category prevention, and latest 3 category transactions with deep links to `/transactions`.
+- **Savings Pots (`/pots`)**: Goal-based savings pots with CRUD, atomic deposit/withdrawal/pot-to-pot transfers with live two-tone progress previews, **automatic `"Pots"` transaction ledger recording**, and automatic balance refund on pot deletion.
+- **Recurring Bills (`/recurring-bills`)**: Deduplicated monthly vendor bills with Paid, Upcoming, and 5-day Due Soon classification across **current and previous financial months**, summary totals, and URL-synced search and sorting.
+- **User Engagement, Reminders & Notifications**: Optional, skippable **6-step interactive onboarding tour**; in-app **Alerts** panel in the desktop sidebar and mobile/tablet top bar with configurable **reminders** (bills due soon, adding to pots, uncategorized transactions) and **notifications** (budget overspending, uncategorized transactions, 7-day weekly spending report).
+- **Architecture & Verification**: Clean Architecture + DDD bounded contexts enforced by `eslint-plugin-boundaries`, integer-cent `Money` precision, `UnitOfWork` transactional integrity, responsive desktop/tablet/mobile shell (`Sidebar`, `MobileTopBar`, 5-tab `BottomNav`, `PageActionButton`, centralized `DialogContent`) with keyboard accessibility, and colocated Vitest unit and PostgreSQL integration tests.
 
 ### 7.2 Version 2 (`v2`) — Automation, Multi-Account & Insights *(Proposed)*
 v2 builds on v1's domain and schema foundations to add live bank connectivity, richer statement/categorization tooling, multi-account tracking, and longitudinal analytics:

@@ -16,37 +16,41 @@ New accounts start with a clean financial slate (with an optional starting balan
 
 - **Overview Dashboard (`/`)**
   - At-a-glance snapshot of **Current Balance**, **Income**, and **Expenses**, alongside summary widgets for **Savings Pots**, **Category Budgets** (with donut chart), **Latest Transactions**, and **Recurring Bills**.
-  - **Manual Balance Reconciliation** directly from the Current Balance card (`Edit Balance`) and a quick **`+ Add Transaction`** action in the page header.
+  - **Financial Month Switcher** to inspect the current or previous financial months, **Manual Balance Reconciliation** directly from the Current Balance card (`Edit Balance`), and an optional **6-step interactive onboarding tour** highlighting key dashboard features.
   - Quick deep links from every widget jump directly into the corresponding detail view.
 
 - **Transactions Ledger & Bank Statement Import (`/transactions`)**
-  - Browse your full transaction history paginated at **10 items per page**.
-  - Search by vendor name or amount, filter across **10 spending categories** (`Entertainment`, `Bills`, `Groceries`, `Dining Out`, `Transportation`, `Personal Care`, `Education`, `Lifestyle`, `Shopping`, `General`), and sort by **Latest**, **Oldest**, **A to Z**, **Z to A**, **Highest**, or **Lowest**.
+  - Browse your full transaction history paginated at **10 items per page**, ordered chronologically (preserving same-day timestamps), with active and previous financial month browsing.
+  - Search by vendor name or amount, filter across **11 spending categories** (`Entertainment`, `Bills`, `Groceries`, `Dining Out`, `Transportation`, `Personal Care`, `Education`, `Lifestyle`, `Shopping`, `General`, `Pots`), and sort by **Latest**, **Oldest**, **A to Z**, **Z to A**, **Highest**, or **Lowest**.
   - URL-synced query parameters keep filters, sorting, and pagination bookmarkable and directly linkable from Budgets.
   - **Manual Transaction CRUD**: Add, edit, and delete income or expense transactions (including recurring flags) with atomic `AccountBalance` synchronization.
-  - **Bank Statement Import (PDF & CSV)**: Multi-step import modal supporting digitally generated `.pdf` statements (including password-protected South African & international bank PDFs unlocked in memory via `unpdf`) and RFC-4180 `.csv` statements with auto-detected column mapping, deterministic merchant keyword auto-categorization, format-agnostic duplicate detection (`external_id` fingerprinting), and configurable balance reconciliation (`none`, `apply_delta`, or `set_statement_balance`).
+  - **Bank Statement Import (PDF & CSV) & Pot Sync**: Multi-step import modal supporting digitally generated `.pdf` statements (including password-protected South African & international bank PDFs unlocked in memory via `unpdf`) and RFC-4180 `.csv` statements with auto-detected column mapping, deterministic merchant keyword auto-categorization, format-agnostic duplicate detection (`external_id` fingerprinting), configurable balance reconciliation (`none`, `apply_delta`, or `set_statement_balance`), and `Pots` category sync with quick Yes/No legitimacy confirmation before updating pot balances.
 
 - **Category Budgets (`/budgets`)**
-  - Create, edit, and delete monthly spending caps per category with a color-coded **donut chart** breakdown of total spending versus total limits.
+  - Create, edit, and delete monthly spending caps per category scoped to the active or selected previous financial month, with a color-coded **donut chart** breakdown of total spending versus total limits.
   - Automatically calculates monthly spend and remaining allowance per category and surfaces the **latest 3 transactions** for each budget, with a **"See All"** link pre-filtered to that category in `/transactions`.
   - Prevents duplicate category budgets and marks already-assigned categories and theme colors in form selectors.
 
 - **Savings Pots (`/pots`)**
   - Create, edit, and delete goal-oriented savings pots with custom targets, theme colors, and progress indicators.
-  - **Add money** from your current balance or **withdraw money** back to your balance with live two-tone progress previews and atomic transfers so balances stay consistent.
+  - **Add money** from your current balance, **withdraw money** back to your balance, or **transfer between pots** with live two-tone progress previews, atomic transfers, and automatic `"Pots"` transaction ledger recording.
   - Deleting a pot automatically refunds its entire saved total back to your current balance.
 
 - **Recurring Bills (`/recurring-bills`)**
   - Automatically deduplicates recurring monthly transactions into one entry per vendor with its monthly due day and latest amount.
-  - Tracks current-month status across **Paid**, **Upcoming**, and **Due Soon** (unpaid bills due within 5 days of the active reference date), complete with search and multi-order sorting.
+  - Tracks status across the current and previous financial months (**Paid**, **Upcoming**, and **Due Soon** — unpaid bills due within 5 days of the active reference date), complete with search and multi-order sorting.
+
+- **User Engagement, Reminders & Notifications**
+  - **Interactive Onboarding Tour**: Optional 6-step spotlight tour on Overview pointing to live UI controls, skippable or replayable anytime from `/profile`.
+  - **In-App Alerts Panel**: Accessible from the desktop sidebar and mobile/tablet top bar with live **Reminders** (bills due soon, savings pot contribution nudges, uncategorized transactions), **Notifications** (budget overspending warnings/alerts, uncategorized transaction summaries), and a **7-day Weekly Spending Report**.
 
 - **User Profile & Settings (`/profile`)**
-  - Manage display name and avatar presets, view read-only email and membership date, and switch preferred display currency (`ZAR` default, `USD`, `EUR`, `GBP`) with instant re-formatting and no FX conversion.
-  - Change account password (with optional other-session revocation), sign out, **Reset Financial Data** back to a clean slate, or permanently **Delete Account** with email confirmation (with safeguards protecting the shared demo account).
+  - Manage display name and avatar presets, view read-only email and membership date, configure your **financial month start day (`1..28`)**, toggle individual reminder & notification preferences, replay the onboarding guide, and switch preferred display currency (`ZAR` default, `USD`, `EUR`, `GBP`) with instant re-formatting and no FX conversion.
+  - Change account password (with optional other-session revocation, or a clear notice for passwordless Google OAuth accounts), sign out, **Reset Financial Data** back to a clean slate, or permanently **Delete Account** with email confirmation (with safeguards protecting the shared demo account).
 
 - **Authentication, Validation & Accessibility**
-  - Sign up (`/signup`) with a clean slate (optional starting balance) or opt-in sample data, log in (`/login`), or explore via the pre-seeded demo account with isolated per-user data behind authenticated routes.
-  - Inline validation messages across all forms, full keyboard-only navigation with visible focus states, and a responsive layout featuring a collapsible desktop sidebar and tablet/mobile bottom navigation.
+  - Sign up (`/signup`) with a clean slate (optional starting balance) or opt-in dynamic 3-month sample data, log in (`/login`) with email/password or **Google OAuth** (`Continue with Google`), or explore via the pre-seeded demo account with isolated per-user data behind authenticated routes.
+  - Inline validation messages across all forms, full keyboard-only navigation with visible focus states, and a responsive layout featuring a collapsible desktop sidebar, sticky mobile/tablet top bar (logo, Alerts, Profile), 5-tab bottom navigation, icon-only mobile header action buttons, and consistent modals.
 
 ---
 
