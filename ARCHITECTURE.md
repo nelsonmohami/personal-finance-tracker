@@ -157,7 +157,7 @@ src/
 │   │   ├── system-clock.ts                   # Clock port implementation
 │   │   └── unit-of-work.ts                   # Concrete UnitOfWork wrapping DB transaction
 │   ├── seed/
-│   │   ├── starter-dataset.ts                # Deterministic starter dataset (June–Aug 2024)
+│   │   ├── starter-dataset.ts                # Dynamic 3-month starter dataset anchored to Clock.now()
 │   │   └── user-seeder.ts                    # Implements UserSeederPort (seed, empty init, reset)
 │   └── container.ts                          # Composition Root (wires repos -> use cases)
 │
@@ -335,7 +335,7 @@ src/
    - `Currency` supports `ZAR` (default, symbol `R`), `USD` (`$`), `EUR` (`€`), and `GBP` (`£`); switching display currency updates formatting and input prefixes only, with no FX conversion.
 
 2. **Reference Date & Financial Month Policy (`src/shared/domain/services/reference-date.ts`, `src/shared/domain/value-objects/financial-month.ts`)**
-   - Starter sample data is generated dynamically spanning the **3 months leading up to `Clock.now()`** rather than hardcoded 2024 dates.
+   - Starter sample data is generated dynamically spanning the **3 months leading up to `Clock.now()`**.
    - `FinancialMonth` computes period boundaries (`[startDate, endDate]`) anchored to each user's configurable `financialMonthStartDay` (`1..28`, default `1`) and supports previous/next month navigation across Overview, Transactions, Budgets, and Recurring Bills.
    - `ReferenceDatePolicy.resolve(latestTransactionDate, now)` derives the active timeline date from the user's latest transaction, falling back to `now` when no transactions exist.
 

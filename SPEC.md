@@ -93,8 +93,8 @@ Budgets and Pots select from the design system's 15 named theme colors defined i
 - **Requirement:** Monthly budget spending, income/expense summaries, and recurring bill due-status calculations MUST resolve the active reference date via `ReferenceDatePolicy.resolve(latestTransactionDate, now)` and respect the user's configured **financial month start day** (`1..28`, defaulting to `1`, configurable in `/profile` settings):
   - **WHEN** the user has at least one transaction, the default reference date SHALL be the timestamp of the user's most recent transaction (or the current financial month when browsing live/dynamic data).
   - **WHEN** the user has no transactions, the reference date SHALL fall back to the current clock (`now`).
-  - **Dynamic Starter Seeding (v1 touchup):** Sample starter datasets SHALL generate transaction timestamps dynamically spanning the **3 months leading up to the current date** (`Clock.now()`) rather than hardcoded 2024 dates.
-  - **Historical Month Visibility (v1 touchup):** Overview, Transactions, Budgets, and Recurring Bills SHALL display the active financial month range (e.g., `25 Dec – 24 Jan` or `Jan 2027`) and allow switching to previous financial months to inspect historical income, category budgets, and recurring bills.
+  - **Dynamic Starter Seeding:** Sample starter datasets SHALL generate transaction timestamps dynamically spanning the **3 months leading up to the current date** (`Clock.now()`).
+  - **Historical Month Visibility:** Overview, Transactions, Budgets, and Recurring Bills SHALL display the active financial month range (e.g., `25 Dec – 24 Jan` or `Jan 2027`) and allow switching to previous financial months to inspect historical income, category budgets, and recurring bills.
 
 ### 2.5 Standard Domain Error Taxonomy
 | Error Type | Semantics | Expected Presentation Handling |
